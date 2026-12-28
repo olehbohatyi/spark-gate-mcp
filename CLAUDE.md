@@ -74,8 +74,10 @@ Run state, the audit log, staging and published versions live in `.state/` (giti
 The eval runner calls the real `claude` CLI and costs money, so run it only when asked. `evals/runner/config.yaml` sets the model and the cost limits. Transcripts and run state go to `.state/evals/`, the report to `evals/reports/`:
 
 ```bash
-uv run python -m evals.runner --case join                # one case; without --case all 10
+uv run python -m evals.runner --case join                # one case; without --case all 15
 ```
+
+`--skill` adds the coding rules from `.claude/skills/pyspark-pipeline/SKILL.md` to the system prompt. `python -m evals.runner.compare <without>.json <with>.json` puts two such reports side by side.
 
 In tests, `tests/fake_claude.py` stands in for the CLI. Each case in `evals/cases/` has a `reference.csv` and a `solution.py`; a Spark test keeps them in agreement.
 
@@ -132,7 +134,7 @@ G1 is a second layer, not a substitute for the container. Sandbox: Docker with `
 The key metric is **false pass**: all gates pass but the result is wrong.
 
 - `evals/mutants`: 12 hand-written faulty pipelines, one defect each, no LLM. Each must be caught by its gate. They run in CI, and the target is 12 of 12.
-- `evals/cases`: 10 agent tasks, each with fixtures, a contract and a hidden reference result that the agent must never see. Compare with the reference ignoring row order.
+- `evals/cases`: 15 agent tasks, each with fixtures, a contract and a hidden reference result that the agent must never see. Compare with the reference ignoring row order.
 - Each report in `evals/reports/` records the model, git sha, dataset hash and cost limit. The model and the per-run cost limit are set in config. The project is not done without a saved report from a real model.
 
 ### Known limitation

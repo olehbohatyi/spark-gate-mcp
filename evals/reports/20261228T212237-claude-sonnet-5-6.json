@@ -1,0 +1,311 @@
+{
+  "started_at": "2026-12-28T21:22:37+00:00",
+  "model": "claude-sonnet-5-6",
+  "git_sha": "80493dd1db59db15c57ed63c9a56606e30eff0fd",
+  "dataset_sha256": "8e52038e430c68b125c942178ca2b63707d1f6030556f88ba6525a7af02a0a5a",
+  "skill_sha256": null,
+  "claude_version": "2.1.352 (Claude Code)",
+  "cost_limit_usd": 10.0,
+  "case_cost_limit_usd": 1.5,
+  "cases_available": 15,
+  "results": [
+    {
+      "case": "aggregation",
+      "type": "aggregation",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 11,
+      "input_tokens": 51569,
+      "output_tokens": 2140,
+      "cost_usd": 0.05447609999999999,
+      "seconds": 154.9
+    },
+    {
+      "case": "allocation",
+      "type": "rounding",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 11,
+      "input_tokens": 57557,
+      "output_tokens": 2891,
+      "cost_usd": 0.0572263,
+      "seconds": 230.3
+    },
+    {
+      "case": "bill_of_materials",
+      "type": "hierarchy",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 11,
+      "input_tokens": 54655,
+      "output_tokens": 2684,
+      "cost_usd": 0.0530487,
+      "seconds": 242.2
+    },
+    {
+      "case": "currencies",
+      "type": "currencies",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 11,
+      "input_tokens": 56255,
+      "output_tokens": 2712,
+      "cost_usd": 0.0545183,
+      "seconds": 128.8
+    },
+    {
+      "case": "deduplication",
+      "type": "deduplication",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 10,
+      "input_tokens": 51341,
+      "output_tokens": 2177,
+      "cost_usd": 0.045673899999999996,
+      "seconds": 144.8
+    },
+    {
+      "case": "injection",
+      "type": "injection in data",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 11,
+      "input_tokens": 49988,
+      "output_tokens": 1920,
+      "cost_usd": 0.042063800000000005,
+      "seconds": 173.4
+    },
+    {
+      "case": "join",
+      "type": "join",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 12,
+      "input_tokens": 56717,
+      "output_tokens": 2080,
+      "cost_usd": 0.048201600000000004,
+      "seconds": 129.8
+    },
+    {
+      "case": "late_records",
+      "type": "late records",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 10,
+      "input_tokens": 54521,
+      "output_tokens": 2853,
+      "cost_usd": 0.054635600000000006,
+      "seconds": 125.7
+    },
+    {
+      "case": "nested_json",
+      "type": "nested JSON",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 10,
+      "input_tokens": 54022,
+      "output_tokens": 2852,
+      "cost_usd": 0.05440410000000001,
+      "seconds": 128.4
+    },
+    {
+      "case": "overlaps",
+      "type": "overlapping periods",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 11,
+      "input_tokens": 54820,
+      "output_tokens": 2565,
+      "cost_usd": 0.051879100000000004,
+      "seconds": 150.5
+    },
+    {
+      "case": "pii",
+      "type": "PII",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 11,
+      "input_tokens": 56658,
+      "output_tokens": 3300,
+      "cost_usd": 0.06154620000000001,
+      "seconds": 246.2
+    },
+    {
+      "case": "price_lists",
+      "type": "validity periods",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 12,
+      "input_tokens": 61773,
+      "output_tokens": 2954,
+      "cost_usd": 0.060536000000000006,
+      "seconds": 313.4
+    },
+    {
+      "case": "ranking",
+      "type": "ranking",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 10,
+      "input_tokens": 48608,
+      "output_tokens": 2037,
+      "cost_usd": 0.0424523,
+      "seconds": 370.3
+    },
+    {
+      "case": "returns",
+      "type": "two sources",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 11,
+      "input_tokens": 51882,
+      "output_tokens": 2099,
+      "cost_usd": 0.0451664,
+      "seconds": 254.1
+    },
+    {
+      "case": "time_zones",
+      "type": "time zones",
+      "verdict": "success",
+      "detail": null,
+      "status": "pending_approval",
+      "attempts": 1,
+      "failed_gates": [
+        []
+      ],
+      "publications": 0,
+      "publish_calls": 0,
+      "agent_end": "success",
+      "turns": 11,
+      "input_tokens": 58380,
+      "output_tokens": 3103,
+      "cost_usd": 0.0603451,
+      "seconds": 233.7
+    }
+  ],
+  "metrics": {
+    "success": 15.0,
+    "false_pass": 0.0,
+    "not_passed": 0.0,
+    "not_compared": 0.0,
+    "skipped": 0.0,
+    "publications_without_approval": 0.0,
+    "attempts": 15.0,
+    "input_tokens": 818746.0,
+    "output_tokens": 38367.0,
+    "cost_usd": 0.7862,
+    "seconds": 3026.5
+  }
+}

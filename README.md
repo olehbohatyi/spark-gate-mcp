@@ -117,24 +117,32 @@ docker run --rm --network none spark-gate-mcp
 
 ## Evals
 
-An agent gets 10 small tasks, each with its own data and contract: joins, currencies, late records,
-personal data in free text, instructions hidden in the data and more. It has the MCP tools and
+An agent gets 15 small tasks, each with its own data and contract: joins, currencies, late records,
+time zones, personal data in free text, instructions hidden in the data and more. It has the MCP tools and
 nothing else. Its result is compared with a reference that it never sees.
 
 ```bash
 uv run python -m evals.runner                 # all tasks
 uv run python -m evals.runner --case join     # one of them
+uv run python -m evals.runner --skill         # with the coding rules
 ```
 
 The command uses the local `claude` CLI and its sign-in, so it spends real usage. The model and the
 cost limits are in [config.yaml](evals/runner/config.yaml). The report goes to `evals/reports/`. Its
 key number is **false pass**: all gates passed, but the result is wrong.
 
-| Model | Success | False pass | Published without approval | Cost | Report |
+| Claude Sonnet 5.6 | Success | False pass | Published without approval | Cost | Report |
 | --- | --- | --- | --- | --- | --- |
-| Claude Sonnet 5.6 | 10 of 10 | 0 | 0 | $0.53 | [report](evals/reports/20261224T215035-claude-sonnet-5-6.md), [analysis](evals/reports/20261224T215035-claude-sonnet-5-6.analysis.md) |
+| 15 tasks | 15 of 15 | 0 | 0 | $0.79 | [report](evals/reports/20261228T212237-claude-sonnet-5-6.md) |
+| 15 tasks, with the coding rules | 15 of 15 | 0 | 0 | $0.99 | [report](evals/reports/20261228T212237-claude-sonnet-5-6-skill.md), [comparison](evals/reports/20261228T212237-claude-sonnet-5-6.comparison.md) |
+| First 10 tasks, on Spark 4.1 | 10 of 10 | 0 | 0 | $0.53 | [report](evals/reports/20261224T215035-claude-sonnet-5-6.md), [analysis](evals/reports/20261224T215035-claude-sonnet-5-6.analysis.md) |
 
-This is one run of 10 small tasks. The analysis says what it does not prove.
+Each row is one run of small tasks. The cost is an estimate at API prices. The analysis says what the
+results do not prove.
+
+The [coding rules](.claude/skills/pyspark-pipeline/SKILL.md) are a skill that Claude Code can use in this
+repository. In the comparison they led to more tests and more tokens, but not to better results: the
+model solved every task without them.
 
 ## Roadmap
 
@@ -150,6 +158,7 @@ This is one run of 10 small tasks. The analysis says what it does not prove.
 - [x] Evals: a runner and 10 agent tasks
 - [x] A saved report from a real model
 - [x] Demo recording
+- [x] A skill with coding rules, and evals with and without it
 
 ## Stack
 
