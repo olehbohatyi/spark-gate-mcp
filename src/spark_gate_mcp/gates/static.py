@@ -199,7 +199,7 @@ def _attribute_problem(name: str) -> str | None:
 def _ruff(file: str, source: str) -> list[tuple[int, str, str]]:
     command = [
         *(find_ruff_bin(), "check", "--isolated", "--no-cache", "--ignore-noqa"),
-        *("--select", RUFF_RULES, "--target-version", "py314"),
+        *("--select", RUFF_RULES, "--target-version", "py315"),
         *("--output-format", "json", "--stdin-filename", file, "-"),
     ]
     done = subprocess.run(

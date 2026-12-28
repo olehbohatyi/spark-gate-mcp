@@ -1,8 +1,8 @@
 # spark-gate-mcp
 
 [![CI](https://github.com/olehbohatyi/spark-gate-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/olehbohatyi/spark-gate-mcp/actions/workflows/ci.yml)
-[![Python 3.14](https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![PySpark 4.1](https://img.shields.io/badge/pyspark-4.1-E25A1C?logo=apachespark&logoColor=white)](https://spark.apache.org/)
+[![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![PySpark 4.3](https://img.shields.io/badge/pyspark-4.3-E25A1C?logo=apachespark&logoColor=white)](https://spark.apache.org/)
 [![MCP SDK 2.x](https://img.shields.io/badge/MCP%20SDK-2.x-000000?logo=modelcontextprotocol&logoColor=white)](https://modelcontextprotocol.io/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -47,8 +47,8 @@ gate it was written for, and correct pipelines must pass on the same data.
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/) 0.12, Docker and
-[Claude Code](https://code.claude.com/docs/en/setup). uv installs Python 3.14 if it is missing. Clone
+Requires [uv](https://docs.astral.sh/uv/) 0.14 or newer, Docker and
+[Claude Code](https://code.claude.com/docs/en/setup). uv installs Python 3.15 if it is missing. Clone
 the repository, then run three commands in its folder:
 
 ```bash
@@ -99,7 +99,7 @@ and the SHA-256 of everything the approval was bound to.
 uv run pytest
 ```
 
-Spark tests need Java 17, and sandbox tests need the sandbox image; without them they are skipped. To
+Spark tests need Java 25, and sandbox tests need the sandbox image; without them they are skipped. To
 run the Spark tests in Docker instead:
 
 ```bash
@@ -145,7 +145,7 @@ This is one run of 10 small tasks. The analysis says what it does not prove.
 
 ## Stack
 
-Python 3.14 · PySpark 4.1 · MCP SDK 2 · pydantic · Docker · pytest · ruff · uv · GitHub Actions
+Python 3.15 · PySpark 4.3 · MCP SDK 2 · pydantic · Docker · pytest · ruff · uv · GitHub Actions
 
 ## Limitations
 

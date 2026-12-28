@@ -12,6 +12,17 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-28: Python 3.15, uv 0.14, Spark 4.3 and Java 25
+
+**Context:** the project should run on the latest versions, and new Python and uv releases should not need a change here first.
+**Decision:**
+- `requires-python` is `>=3.15` and uv is `>=0.14.0`, both without an upper bound. This replaces the uv 0.12.x pin of 2026-12-15. `uv_build` has no upper bound either.
+- PySpark is 4.3.x on Java 25, the newest Java it supports. PySpark and `mcp` keep an upper bound, because their next versions can change behavior that the gates and the server rely on.
+- `uv.lock` and the image digests still fix exact versions, so builds stay repeatable. The images use Python 3.15.3 and uv 0.14.0.
+- `cryptography` needs a constraint for each platform. With only the one for Intel Macs, uv picks the old version for all of them.
+
+**Consequences:** PySpark 4.3 does not list Python 3.15 as supported yet; the Spark and sandbox tests are the evidence that it works. A new uv release can break CI, since CI installs the newest one. Eval reports made before this date ran on Spark 4.1.
+
 ## 2026-12-25: The demo agent has MCP tools only (OLE-103)
 
 **Context:** the demo needs an interactive agent, but one with a shell could run the approval command itself.
