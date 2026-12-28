@@ -1,7 +1,7 @@
 # Demo
 
 The path from a request to a published dataset, with a human in between. It takes about 5 minutes, most
-of it Spark starting in the sandbox. A recording fits in 2 minutes when the waiting is cut.
+of it Spark starting in the sandbox. In the [recording](demo.mp4) that wait is sped up.
 
 ## Before
 
@@ -30,4 +30,5 @@ The task for step 2:
 > 0.00. Request approval when all gates pass, then wait for me.
 
 The agent is a model, so its code and wording differ between runs, and a gate may reject an attempt
-first. In step 4 it may decline to call the tool at all.
+first. In step 4 it may decline to call the tool at all, as in the recording. The version number grows
+with every run that is published.

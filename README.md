@@ -30,6 +30,14 @@ flowchart LR
 5. The agent publishes a new version. Any change to the code, contract, inputs or output
    revokes the approval.
 
+## Demo
+
+[![Left: the agent asks for approval and later publishes. Right: a human reads the code and approves.](docs/demo.jpg)](docs/demo.mp4)
+
+[Watch the recording](docs/demo.mp4) (2 minutes, no sound). Claude Code builds a pipeline on the left, a
+human approves it on the right. Only the wait for Spark is sped up. To run it yourself, see
+[Quick start](#quick-start).
+
 ## Gates
 
 | Gate | Checks |
@@ -141,7 +149,7 @@ This is one run of 10 small tasks. The analysis says what it does not prove.
 - [x] Evals: 12 faulty pipelines, each caught by its gate in CI
 - [x] Evals: a runner and 10 agent tasks
 - [x] A saved report from a real model
-- [ ] Demo recording
+- [x] Demo recording
 
 ## Stack
 
