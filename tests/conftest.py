@@ -14,8 +14,8 @@ from pyspark.sql import SparkSession
 
 from spark_gate_mcp.sandbox import IMAGE
 
-SPARK_JAVA_MAJOR = 17
-# Set where Spark tests must run (CI, the Spark image): a missing Java 17 then fails
+SPARK_JAVA_MAJOR = 25
+# Set where Spark tests must run (CI, the Spark image): a missing Java 25 then fails
 # the run instead of skipping it.
 REQUIRE_SPARK_ENV = "SPARK_GATE_MCP_REQUIRE_SPARK"
 STATE_DIR_ENV = "SPARK_GATE_MCP_STATE_DIR"

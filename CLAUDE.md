@@ -6,11 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `docs/PRD.md` is the source of truth. If code and the PRD disagree, follow the PRD or flag it. Record design decisions in `docs/DECISIONS.md`.
 
-Work follows the backlog in the PRD (PG-01 … PG-15), in dependency order. PG-01 (bootstrap: uv, ruff, pytest, CI) comes first, and PG-02 (Docker image with Java 17 and PySpark) right after it.
+Work follows the backlog in the PRD (PG-01 … PG-15), in dependency order. PG-01 (bootstrap: uv, ruff, pytest, CI) comes first, and PG-02 (Docker image with Java 25 and PySpark) right after it.
 
 ## Commands
 
-Tooling: uv (Python 3.14, `uv_build` backend, src layout), ruff, pytest. CI (`.github/workflows/ci.yml`) runs exactly these on every PR and on `main`:
+Tooling: uv (Python 3.15, `uv_build` backend, src layout), ruff, pytest. CI (`.github/workflows/ci.yml`) runs exactly these on every PR and on `main`:
 
 ```bash
 uv sync --locked                         # install deps from uv.lock
@@ -22,11 +22,11 @@ uv run pytest tests/test_smoke.py::test_package_imports   # single test
 
 Add dependencies with `uv add <pkg>` (dev-only: `uv add --dev <pkg>`) and commit `uv.lock`.
 
-Spark tests carry the `spark` marker and need **Java 17** (Spark 4.1 does not start on much newer JDKs). When `JAVA_HOME` (or `java` on PATH) is not Java 17, they skip with a reason, so plain `uv run pytest` works anywhere. `SPARK_GATE_MCP_REQUIRE_SPARK=1` turns that skip into a failure; CI and the Spark image set it.
+Spark tests carry the `spark` marker and need **Java 25** (the newest Java that Spark 4.3 supports). When `JAVA_HOME` (or `java` on PATH) is not Java 25, they skip with a reason, so plain `uv run pytest` works anywhere. `SPARK_GATE_MCP_REQUIRE_SPARK=1` turns that skip into a failure; CI and the Spark image set it.
 
 ```bash
 uv run pytest -m "not spark"             # fast path, no JVM
-uv run pytest -m spark                   # Spark tests only (Java 17 required)
+uv run pytest -m spark                   # Spark tests only (Java 25 required)
 ```
 
 Sandbox tests carry the `sandbox` marker and need Docker and the sandbox image (`Dockerfile`, target `sandbox`: dependencies only, no project files). Without them they skip; `SPARK_GATE_MCP_REQUIRE_SANDBOX=1` (set in CI) turns the skip into a failure. Rebuild the image when `uv.lock` or `Dockerfile` changes:
@@ -81,7 +81,7 @@ In tests, `tests/fake_claude.py` stands in for the CLI. Each case in `evals/case
 - **Never write to stdout in the stdio MCP server**: stdout carries the protocol. Log to stderr.
 - LLM calls (evals only) go through the local `claude -p` CLI, not the Anthropic SDK or an API key. Tests and CI stub the call.
 - Synthetic data only, ERP style (orders, order items, customers).
-- Stack versions: Python 3.14, PySpark 4.1.x, Java 17.
+- Stack versions: Python 3.15, PySpark 4.3.x, Java 25.
 
 ## Architecture
 
