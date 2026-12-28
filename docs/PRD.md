@@ -141,8 +141,8 @@ Results are compared with the reference ignoring row order. The agent never sees
 
 | Area | Choice |
 | --- | --- |
-| Processing | PySpark 4.1.x, Java 17 |
-| Language | Python 3.14 |
+| Processing | PySpark 4.3.x, Java 25 |
+| Language | Python 3.15 |
 | MCP | Official `mcp` SDK 2.x, `MCPServer` class |
 | LLM for evals | Local `claude -p` CLI, model set in config; stubbed in CI |
 | Tooling | uv, ruff, pytest, pydantic, Docker, GitHub Actions |
@@ -165,7 +165,7 @@ Each item is one issue. The order follows the dependencies.
 ### M1. End-to-end path
 
 1. **PG-01 Bootstrap** (P0). uv, ruff, pytest, CI, CLAUDE.md, PRD in the repo. *Done when:* CI is green on an empty test.
-2. **PG-02 Spark image and first PySpark job** (P0, after 01). Docker with Java 17 and PySpark, one hand-written transform with a test. *Done when:* the test runs in the container and in CI.
+2. **PG-02 Spark image and first PySpark job** (P0, after 01). Docker with Java 25 and PySpark, one hand-written transform with a test. *Done when:* the test runs in the container and in CI.
 3. **PG-03 Catalog, contracts, data** (P0, after 01). Synthetic orders, order items and customers (CSV, JSON), 3 contracts. *Done when:* invalid YAML produces a clear error.
 4. **PG-04 MCP server, read tools** (P0, after 03). `list_datasets`, `describe_dataset`, `get_contract`. *Done when:* in-process tests pass, PII is masked, the server is visible in Claude Code.
 5. **PG-05 Sandbox runner** (P0, after 02). *Done when:* tests prove there is no network, no writes outside staging, and the timeout works.

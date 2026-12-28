@@ -1,4 +1,4 @@
-# Python 3.14, Java 17 (Temurin JRE), PySpark 4.1.x from uv.lock. Non-root, and no network
+# Python 3.15, Java 25 (Temurin JRE), PySpark 4.3.x from uv.lock. Non-root, and no network
 # needed at runtime (dependencies are installed at build time). Two images:
 #
 # sandbox: dependencies only, no project files or data. Runs agent code.
@@ -9,9 +9,9 @@
 #   docker run --rm --network none spark-gate-mcp
 
 # Pinned by digest; bump tag and digest together, deliberately.
-ARG PYTHON_IMAGE=python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
-ARG JRE_IMAGE=eclipse-temurin:17-jre-noble@sha256:115348f555cbf3025f5e4815e942538d642038a74976b6236cd6130f3b039004
-ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.12.16@sha256:adc68cd785ca65ea25c0611043b0a00b4ea3a22e1b54102fc084406d888082ee
+ARG PYTHON_IMAGE=python:3.15.3-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
+ARG JRE_IMAGE=eclipse-temurin:25-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f
 
 FROM ${JRE_IMAGE} AS jre
 FROM ${UV_IMAGE} AS uv
