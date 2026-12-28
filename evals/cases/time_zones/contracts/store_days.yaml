@@ -1,0 +1,7 @@
+inputs: [stores, sales]
+columns:
+  - {name: store_id, type: string, nullable: false, references: stores.store_id}
+  - {name: business_date, type: date, nullable: false}
+  - {name: revenue_eur, type: "decimal(18,2)", nullable: false, min: 0}
+reconciliation:
+  - {output: "sum(revenue_eur)", source: "sum(sales.amount_eur)", tolerance: 0}

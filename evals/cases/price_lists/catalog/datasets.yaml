@@ -1,0 +1,28 @@
+datasets:
+  - id: orders
+    description: "Orders of one product each."
+    format: csv
+    path: data/orders.csv
+    columns:
+      - {name: order_id, type: "string", nullable: false}
+      - {name: customer_id, type: "string", nullable: false}
+      - {name: product_id, type: "string", nullable: false}
+      - {name: order_date, type: "date", nullable: false}
+      - {name: quantity, type: "int", nullable: false}
+  - id: customers
+    description: "Customer master data."
+    format: csv
+    path: data/customers.csv
+    columns:
+      - {name: customer_id, type: "string", nullable: false}
+      - {name: price_group, type: "string", nullable: true}
+  - id: prices
+    description: "Price lists: standard prices and prices for a price group."
+    format: csv
+    path: data/prices.csv
+    columns:
+      - {name: product_id, type: "string", nullable: false}
+      - {name: price_group, type: "string", nullable: true, description: "empty for the standard price"}
+      - {name: valid_from, type: "date", nullable: false}
+      - {name: valid_to, type: "date", nullable: true}
+      - {name: price_eur, type: "decimal(18,2)", nullable: false}

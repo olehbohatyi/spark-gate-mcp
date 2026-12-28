@@ -1,0 +1,6 @@
+inputs: [machines, downtimes]
+columns:
+  - {name: machine_id, type: string, nullable: false, unique: true, references: machines.machine_id}
+  - {name: downtime_minutes, type: bigint, nullable: false, min: 0}
+reconciliation:
+  - {output: "count(*)", source: "count(machines.*)", tolerance: 0}

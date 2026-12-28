@@ -49,9 +49,14 @@ def run_agent(
     model: str,
     cost_limit_usd: float,
     timeout_s: float,
+    rules: str | None = None,
     claude: Sequence[str] = ("claude",),
 ) -> AgentRun:
-    """Let the agent work on ``root``. ``work`` gets the transcript and the server's state."""
+    """Let the agent work on ``root``. ``work`` gets the transcript and the server's state.
+
+    ``rules`` go into the system prompt: the agent has no tool to load a skill with.
+    """
+    system_prompt = f"{SYSTEM_PROMPT}\n\n{rules}" if rules else SYSTEM_PROMPT
     server = {
         "command": sys.executable,
         "args": [str(Path(__file__).with_name("server.py")), str(root)],
@@ -62,7 +67,7 @@ def run_agent(
     empty = work / "cwd"  # no CLAUDE.md and no project to find
     empty.mkdir()
     command = [
-        *(*claude, "-p", "--model", model, "--system-prompt", SYSTEM_PROMPT),
+        *(*claude, "-p", "--model", model, "--system-prompt", system_prompt),
         *("--tools", "", "--strict-mcp-config", "--mcp-config", str(config)),
         *("--allowedTools", f"mcp__{SERVER}", "--permission-mode", "dontAsk"),
         *("--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"),

@@ -1,0 +1,5 @@
+type: overlapping periods
+task: |
+  Build the total downtime of every machine in whole minutes, one row for every machine in machines.
+  Several people may report the same downtime, so the periods of a machine can overlap, repeat or lie
+  inside each other. Count every minute once. A machine without a downtime has 0 minutes.

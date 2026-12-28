@@ -59,6 +59,8 @@ def main():
         print("0.0.0 (fake)")
         return
     prompt = sys.stdin.read()
+    if "--system-prompt" in args:  # so that a test can see it
+        print(args[args.index("--system-prompt") + 1], file=sys.stderr)
     config = yaml.safe_load(Path(args[args.index("--mcp-config") + 1]).read_text())
     if mode == "solve":
         anyio.run(solve, config["mcpServers"]["spark-gate-mcp"], prompt)

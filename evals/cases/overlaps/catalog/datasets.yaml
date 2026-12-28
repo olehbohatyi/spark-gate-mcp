@@ -1,0 +1,17 @@
+datasets:
+  - id: machines
+    description: "Machines of the plant."
+    format: csv
+    path: data/machines.csv
+    columns:
+      - {name: machine_id, type: "string", nullable: false}
+      - {name: hall, type: "string", nullable: false}
+  - id: downtimes
+    description: "Reported downtimes. Start and end are full minutes."
+    format: csv
+    path: data/downtimes.csv
+    columns:
+      - {name: report_id, type: "string", nullable: false}
+      - {name: machine_id, type: "string", nullable: false}
+      - {name: started_at, type: "timestamp", nullable: false, description: "UTC"}
+      - {name: ended_at, type: "timestamp", nullable: false, description: "UTC"}

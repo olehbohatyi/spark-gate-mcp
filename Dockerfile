@@ -52,6 +52,7 @@ COPY contracts ./contracts
 COPY data ./data
 COPY scripts ./scripts
 COPY evals ./evals
+COPY .claude/skills ./.claude/skills
 RUN uv sync --locked
 USER app
 

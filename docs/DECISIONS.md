@@ -12,6 +12,17 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-28: Coding rules and their comparison (OLE-102)
+
+**Context:** the PRD asks for a skill with coding rules, a comparison of runs with and without it, and 5 more cases.
+**Decision:**
+- The skill is `.claude/skills/pyspark-pipeline`, so Claude Code finds it in this repository. It covers what no gate can check.
+- The eval agent has MCP tools only and cannot load a skill, so `--skill` puts its text into the system prompt. The report records its SHA-256.
+- `evals.runner.compare` refuses reports that differ in anything but the rules.
+- The 5 new cases are harder than the first 10, because the model had already solved all of those.
+
+**Consequences:** the evals measure the rules, not whether Claude Code loads the skill when it should. The first comparison shows no benefit, so the rules stay off by default.
+
 ## 2026-12-28: Python 3.15, uv 0.14, Spark 4.3 and Java 25
 
 **Context:** the project should run on the latest versions, and new Python and uv releases should not need a change here first.

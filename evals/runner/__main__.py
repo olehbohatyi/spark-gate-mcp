@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -10,7 +11,7 @@ from pathlib import Path
 from evals.runner.agent import AgentError
 from evals.runner.cases import dataset_hash, load_cases
 from evals.runner.report import Report, write_report
-from evals.runner.run import CONFIG, git_sha, load_config, now, run_cases
+from evals.runner.run import CONFIG, git_sha, load_config, load_skill, now, run_cases
 from spark_gate_mcp.catalog import REPO_ROOT
 from spark_gate_mcp.sandbox import IMAGE
 
@@ -25,8 +26,10 @@ def main(argv: list[str] | None = None, claude: tuple[str, ...] = ("claude",)) -
     parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--reports", type=Path, default=REPORTS)
     parser.add_argument("--work", type=Path, default=WORK, help="transcripts and run state")
+    parser.add_argument("--skill", action="store_true", help="give the agent the coding rules")
     args = parser.parse_args(argv)
     config = load_config(args.config)
+    rules = load_skill() if args.skill else None
     started = now()
 
     def save(report: Report) -> None:
@@ -42,14 +45,16 @@ def main(argv: list[str] | None = None, claude: tuple[str, ...] = ("claude",)) -
             model=config.model,
             git_sha=git_sha(),
             dataset_sha256=dataset_hash(),
+            skill_sha256=hashlib.sha256(rules.encode()).hexdigest() if rules else None,
             claude_version=version,
             cost_limit_usd=config.cost_limit_usd,
             case_cost_limit_usd=config.case_cost_limit_usd,
             cases_available=len(cases),
         )
         chosen = [c for c in cases if not args.case or c.name in args.case]
-        work = args.work.absolute() / started.strftime("%Y%m%dT%H%M%S")
-        run_cases(chosen, config, work, report, save, claude)
+        # Runs with and without the rules may start in the same second.
+        name = started.strftime("%Y%m%dT%H%M%S") + ("-skill" if rules else "")
+        run_cases(chosen, config, args.work.absolute() / name, report, save, claude, rules)
     except AgentError as e:
         print(f"Stopped: {e}", file=sys.stderr)
         return 1

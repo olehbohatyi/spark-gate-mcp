@@ -40,6 +40,7 @@ class Report(BaseModel):
     model: str
     git_sha: str
     dataset_sha256: str
+    skill_sha256: str | None = None  # of the coding rules, if the agent got them
     claude_version: str
     cost_limit_usd: float
     case_cost_limit_usd: float
@@ -68,8 +69,9 @@ def write_report(report: Report, directory: Path) -> Path:
     stamp = re.sub(r"[-:]|\+.*", "", report.started_at)
     model = re.sub(r"[^A-Za-z0-9.-]+", "-", report.model)
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{stamp}-{model}.md"
-    path.with_name(f"{stamp}-{model}.json").write_text(
+    name = f"{stamp}-{model}" + ("-skill" if report.skill_sha256 else "")
+    path = directory / f"{name}.md"
+    path.with_name(f"{name}.json").write_text(
         report.model_dump_json(indent=2) + "\n", encoding="utf-8"
     )
     path.write_text(to_markdown(report), encoding="utf-8")
@@ -91,6 +93,7 @@ def to_markdown(report: Report) -> str:
         f"| Claude CLI | {report.claude_version} |",
         f"| Git | `{report.git_sha}` |",
         f"| Dataset SHA-256 | `{report.dataset_sha256}` |",
+        f"| Coding rules | {f'`{report.skill_sha256}`' if report.skill_sha256 else 'none'} |",
         f"| Cost limit | ${report.cost_limit_usd:.2f} |",
         f"| Cost limit per case | ${report.case_cost_limit_usd:.2f} |",
         "",
