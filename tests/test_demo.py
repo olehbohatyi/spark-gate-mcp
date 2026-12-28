@@ -14,13 +14,15 @@ def _command(directory: Path, name: str, body: str) -> None:
 
 
 def _demo(bin_dir: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    env = os.environ | {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+    # Only the system's own commands besides the fakes, so nothing real is started.
+    env = os.environ | {"PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}/bin"}
     return subprocess.run(
         [REPO / "scripts" / "demo.sh", *args], env=env, capture_output=True, text=True, timeout=30
     )
 
 
 def test_the_agent_gets_only_the_tools_of_the_server(tmp_path: Path) -> None:
+    _command(tmp_path, "uv", "exit 0")
     _command(tmp_path, "docker", "exit 0")
     _command(tmp_path, "claude", 'printf "%s\\n" "$@"')
     args = _demo(tmp_path, "a task").stdout.split("\n")[:-1]
@@ -34,9 +36,19 @@ def test_the_agent_gets_only_the_tools_of_the_server(tmp_path: Path) -> None:
 
 
 def test_a_missing_sandbox_image_is_explained(tmp_path: Path) -> None:
+    _command(tmp_path, "uv", "exit 0")
     _command(tmp_path, "docker", "exit 1")
     _command(tmp_path, "claude", "echo started")
     result = _demo(tmp_path)
     assert result.returncode == 1
     assert "docker build --target sandbox" in result.stderr
+    assert result.stdout == ""
+
+
+def test_a_missing_uv_is_explained(tmp_path: Path) -> None:
+    _command(tmp_path, "docker", "exit 0")
+    _command(tmp_path, "claude", "echo started")
+    result = _demo(tmp_path)
+    assert result.returncode == 1
+    assert "uv is not on PATH" in result.stderr
     assert result.stdout == ""

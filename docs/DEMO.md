@@ -7,6 +7,7 @@ of it Spark starting in the sandbox. A recording fits in 2 minutes when the wait
 
 Run the first two commands of the [quick start](../README.md#quick-start). Open two terminals in the
 folder of the repository: one for the agent, one for the human.
+Both need `uv` on `PATH`; `uv --version` shows whether it is.
 
 The agent has only the tools of this server. An agent with a shell could run the approval command
 itself, so `scripts/demo.sh` gives it none.

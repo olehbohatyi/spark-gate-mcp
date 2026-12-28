@@ -4,6 +4,14 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# Without uv the server cannot start, and claude would only show an agent that has no tools.
+if ! command -v uv >/dev/null 2>&1; then
+    echo "uv is not on PATH. If it is installed in ~/.local/bin, run this and try again:" >&2
+    echo '  export PATH="$HOME/.local/bin:$PATH"' >&2
+    exit 1
+fi
+uv sync --locked --quiet
+
 if ! docker image inspect spark-gate-mcp-sandbox >/dev/null 2>&1; then
     echo "Docker is not running or the sandbox image is missing. Build it with:" >&2
     echo "  docker build --target sandbox -t spark-gate-mcp-sandbox ." >&2
