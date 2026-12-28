@@ -1,6 +1,7 @@
 .git
 .github
-.claude
+.claude/*
+!.claude/skills
 .venv
 **/__pycache__
 **/*.py[cod]

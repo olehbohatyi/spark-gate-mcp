@@ -1,0 +1,5 @@
+type: time zones
+task: |
+  Build the revenue per store and business day.
+  The business day is the calendar date at the location of the store when the sale happened. Take
+  daylight saving time into account. A store has no row for a day without sales.

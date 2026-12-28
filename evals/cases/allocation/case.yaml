@@ -1,0 +1,7 @@
+type: rounding
+task: |
+  Split the discount of every order over its lines, one row per line.
+  The share of a line is proportional to its amount. Round each share down to whole cents. Then give the
+  cents that are left to the lines of the order, one cent each, starting with the highest amount; if
+  amounts are equal, the lower line_no comes first.
+  Every order has at least one line, and all line amounts are positive.

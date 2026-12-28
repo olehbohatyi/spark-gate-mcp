@@ -1,0 +1,7 @@
+type: validity periods
+task: |
+  Calculate the amount of every order: quantity times the price that was valid on the order date.
+  A price is valid from valid_from to valid_to, both days included; without valid_to it has no end.
+  The price for the price group of the customer comes first. If the group has no price for the product
+  that is valid on that day, or the customer has no group, the standard price applies, which is the one
+  without a price group. If several of these prices are valid, the one with the latest valid_from wins.

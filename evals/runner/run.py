@@ -20,6 +20,7 @@ from spark_gate_mcp.runs import Run, RunStore
 from spark_gate_mcp.sandbox import SandboxError, profile_output
 
 CONFIG = Path(__file__).with_name("config.yaml")
+SKILL = REPO_ROOT / ".claude/skills/pyspark-pipeline/SKILL.md"
 MIN_CASE_USD = 0.05  # with less left, the agent would stop before it did anything
 
 
@@ -36,6 +37,14 @@ def load_config(path: Path = CONFIG) -> Config:
     return Config.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
+def load_skill(path: Path = SKILL) -> str:
+    """The text of the skill without its front matter, which only says when to load it."""
+    _, _, body = path.read_text(encoding="utf-8").removeprefix("---\n").partition("\n---\n")
+    if not body.strip():
+        raise ValueError(f"{path} has no text after its front matter")
+    return body.strip()
+
+
 def run_cases(
     cases: Sequence[Case],
     config: Config,
@@ -43,6 +52,7 @@ def run_cases(
     report: Report,
     save: Callable[[Report], None],
     claude: Sequence[str] = ("claude",),
+    rules: str | None = None,
 ) -> None:
     """Add a result per case to ``report`` and save it each time, so a crash loses little."""
     left = config.cost_limit_usd
@@ -62,6 +72,7 @@ def run_cases(
                 model=config.model,
                 cost_limit_usd=limit,
                 timeout_s=config.case_timeout_s,
+                rules=rules,
                 claude=claude,
             )
             # Without a number, assume the worst: the limit must hold.

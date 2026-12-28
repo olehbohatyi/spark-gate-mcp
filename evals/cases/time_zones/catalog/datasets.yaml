@@ -1,0 +1,17 @@
+datasets:
+  - id: stores
+    description: "Stores and where they are."
+    format: csv
+    path: data/stores.csv
+    columns:
+      - {name: store_id, type: "string", nullable: false}
+      - {name: time_zone, type: "string", nullable: false, description: "IANA name, e.g. Europe/Paris"}
+  - id: sales
+    description: "Sales of all stores."
+    format: csv
+    path: data/sales.csv
+    columns:
+      - {name: sale_id, type: "string", nullable: false}
+      - {name: store_id, type: "string", nullable: false}
+      - {name: sold_at, type: "timestamp", nullable: false, description: "UTC"}
+      - {name: amount_eur, type: "decimal(18,2)", nullable: false}

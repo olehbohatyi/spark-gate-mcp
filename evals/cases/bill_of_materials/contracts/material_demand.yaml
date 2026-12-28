@@ -1,0 +1,4 @@
+inputs: [production_orders, bill_of_materials]
+columns:
+  - {name: part_id, type: string, nullable: false, unique: true, references: bill_of_materials.component_id}
+  - {name: quantity, type: bigint, nullable: false, min: 1}

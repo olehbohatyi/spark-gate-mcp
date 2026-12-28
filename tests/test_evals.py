@@ -12,8 +12,9 @@ from pyspark.sql import DataFrame, SparkSession
 from evals.runner import __main__ as command
 from evals.runner.agent import AgentError, AgentRun, run_agent
 from evals.runner.cases import CASES_DIR, VISIBLE, Case, dataset_hash, difference, load_cases
+from evals.runner.compare import NotComparable, comparison
 from evals.runner.report import CaseResult, Report, Verdict, to_markdown, write_report
-from evals.runner.run import judge, load_config, run_cases
+from evals.runner.run import judge, load_config, load_skill, run_cases
 from spark_gate_mcp.approval.evidence import hash_directory
 from spark_gate_mcp.catalog import load_catalog, load_contract
 from spark_gate_mcp.catalog.sample import PiiMask
@@ -52,8 +53,8 @@ def profile(frame_rows: list[dict[str, str | None]]) -> OutputProfile:
 # --- Cases ---------------------------------------------------------------------------
 
 
-def test_there_are_ten_cases_of_the_required_types() -> None:
-    assert len(CASES) == len({c.contract for c in CASES.values()}) == 10
+def test_there_are_fifteen_cases_of_the_required_types() -> None:
+    assert len(CASES) == len({c.contract for c in CASES.values()}) == 15
     types = {c.type for c in CASES.values()}
     assert {"join", "aggregation", "deduplication", "currencies", "nested JSON"} <= types
     assert {"late records", "PII", "injection in data"} <= types
@@ -198,6 +199,17 @@ def test_the_cli_reports_how_it_ended(tmp_path: Path) -> None:
     assert len((tmp_path / "transcript.jsonl").read_text().splitlines()) == 2
 
 
+def test_the_rules_reach_the_agent(tmp_path: Path) -> None:
+    rules = load_skill()
+    assert rules.startswith("# Rules")  # no front matter
+    for name, given in (("with", rules), ("without", None)):
+        work = tmp_path / name
+        work.mkdir()
+        options: dict[str, Any] = {"model": "m", "cost_limit_usd": 1, "timeout_s": 30}
+        run_agent("task", root=work, work=work, rules=given, claude=fake("budget"), **options)
+        assert (rules in (work / "claude.log").read_text()) is (given is not None)
+
+
 def test_an_agent_that_hangs_is_stopped(tmp_path: Path) -> None:
     run = start(tmp_path, "hang", timeout_s=8)
     assert (run.end, run.cost_usd) == ("timeout", None)
@@ -296,6 +308,50 @@ def test_the_report_has_what_the_prd_asks_for(tmp_path: Path) -> None:
         "| b | t | false pass: 1 of 3 rows are wrong | 2 | 1: G3, G4 |",
     ):
         assert part in text
+
+
+def with_results(skill: str | None, **verdicts: str) -> Report:
+    report = new_report()
+    report.skill_sha256 = skill
+    for name, verdict in verdicts.items():
+        report.results.append(
+            CaseResult(case=name, type="t", verdict=verdict, attempts=1, cost_usd=0.1, seconds=60)
+        )
+    return report
+
+
+def test_a_comparison_shows_every_case(tmp_path: Path) -> None:
+    text = comparison(
+        with_results(None, a="success", b="false_pass"),
+        with_results("abc", a="success", b="success"),
+    )
+    for part in (
+        "| Task success | 1 of 2 | 2 of 2 |",
+        "| **False pass** | 1 of 2 | 0 of 2 |",
+        "| a | success, 1 | success, 1 |",
+        "| b | **false pass**, 1 | **success**, 1 |",
+    ):
+        assert part in text
+    plain = write_report(with_results(None, a="success"), tmp_path)
+    skill = write_report(with_results("abc", a="success"), tmp_path)
+    assert skill.name == plain.name.replace(".md", "-skill.md")
+    assert "| Coding rules | `abc` |" in skill.read_text()
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"dataset_sha256": "other"}, "dataset_sha256"),
+        ({"model": "other"}, "model"),
+        ({"git_sha": "other"}, "git_sha"),
+        ({"skill_sha256": None}, "coding rules"),
+        ({"results": []}, "cases"),
+    ],
+)
+def test_only_the_rules_may_differ(change: dict[str, Any], message: str) -> None:
+    other = with_results("abc", a="success").model_copy(update=change)
+    with pytest.raises(NotComparable, match=message):
+        comparison(with_results(None, a="success"), other)
 
 
 @pytest.mark.sandbox

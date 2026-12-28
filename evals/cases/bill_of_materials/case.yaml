@@ -1,0 +1,7 @@
+type: hierarchy
+task: |
+  Calculate how many of each purchased part are needed for all production orders together.
+  An item that is a parent in bill_of_materials is made in house; it is replaced by its components, and
+  these by theirs. An item that is never a parent is purchased. Only purchased parts have a row.
+  The same part can be needed at several levels. There are at most 4 levels below an ordered item.
+  Every ordered item is a parent.

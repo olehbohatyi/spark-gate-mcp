@@ -1,0 +1,17 @@
+datasets:
+  - id: production_orders
+    description: "Items to be made."
+    format: csv
+    path: data/production_orders.csv
+    columns:
+      - {name: order_id, type: "string", nullable: false}
+      - {name: item_id, type: "string", nullable: false}
+      - {name: quantity, type: "int", nullable: false}
+  - id: bill_of_materials
+    description: "Direct components of every item that is made in house."
+    format: csv
+    path: data/bill_of_materials.csv
+    columns:
+      - {name: parent_id, type: "string", nullable: false}
+      - {name: component_id, type: "string", nullable: false}
+      - {name: quantity, type: "int", nullable: false, description: "for one parent"}
