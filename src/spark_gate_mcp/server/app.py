@@ -9,6 +9,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
@@ -425,10 +426,15 @@ def build_server(root: Path = REPO_ROOT) -> MCPServer:
             )
         return run
 
+    def last_version(rules: Contract) -> Path | None:
+        """What gate G8 compares with. Contracts without its rules do not depend on it."""
+        return store.last_version(rules.name) if rules.regression else None
+
     def evidence(run: Run, inputs: Sequence[Dataset], output: Path | None) -> dict[str, str]:
         path = contracts_dir / f"{run.name}.yaml"
+        previous = last_version(contract(run.name))
         try:
-            return collect_evidence(run.current.code, path, inputs, root, output)
+            return collect_evidence(run.current.code, path, inputs, root, output, previous)
         except OSError as e:
             logger.exception("cannot hash the files of run %s", run.id)
             raise GateError(
@@ -554,10 +560,11 @@ def build_server(root: Path = REPO_ROOT) -> MCPServer:
 
     @server.tool(annotations=WRITES_STATE)
     def check_quality(run_id: RunId) -> QualityReport:
-        """Check the whole output in staging against the contract (gates G3 to G6).
+        """Check the whole output in staging against the contract (gates G3 to G8).
 
         G3 schema, G4 nulls, uniqueness, ranges and references, G5 totals compared with the
-        source, G6 personal data. Needs a successful run_pipeline.
+        source, G6 personal data, G7 the same result in a second run, G8 totals compared with the
+        last published version. Needs a successful run_pipeline.
         """
         saved = open_run(run_id)
         attempt = saved.current
@@ -566,12 +573,33 @@ def build_server(root: Path = REPO_ROOT) -> MCPServer:
         limits = Limits()
         with _sandbox_errors(), sandbox_lock:
             output, _ = unchanged(saved, datasets)
-            result, facts = measure_output(output, rules, datasets, root=root, limits=limits)
+            with TemporaryDirectory(prefix="spark-gate-mcp-") as tmp:
+                again = Path(tmp).resolve() / "again"
+                try:
+                    second = run_transform(
+                        attempt.code, datasets, root=root, staging=again, repeat=True, limits=limits
+                    )
+                    result, facts = measure_output(
+                        output,
+                        rules,
+                        datasets,
+                        root=root,
+                        repeated=second.output,
+                        previous=last_version(rules),
+                        limits=limits,
+                    )
+                finally:
+                    if again.is_dir():
+                        empty_directory(again)
             if facts is None:  # nothing was decided, so nothing is recorded
                 why = explain(result, limits, mask=mask)
                 raise GateError(ErrorCode.CHECK_FAILED, why.message, why.hint)
 
             issues = judge_output(rules, facts, mask)
+            if second.output is None:
+                why = explain(second, limits, mask=mask)
+                message = f"The second run failed. {why.message}"
+                issues["G7"] = [OutputIssue(message=message, hint=why.hint)]
             run = store.record_gates(
                 run_id,
                 attempt.number,

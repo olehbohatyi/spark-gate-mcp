@@ -81,14 +81,17 @@ def test_the_solution_passes_the_gates_and_matches_the_reference(
     assert check_static(solution.read_text(), TESTS) == []
 
     monkeypatch.setattr(entrypoint, "INPUTS", case.directory / "data")
-    inputs = entrypoint.load_inputs(spark, {"inputs": _input_spec(datasets)})
+    job = {"inputs": _input_spec(datasets)}
+    inputs = entrypoint.load_inputs(spark, job)
     spec = spec_from_file_location(f"solution_{case.name}", solution)
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     output: DataFrame = module.transform(inputs)
+    again: DataFrame = module.transform(entrypoint.load_inputs(spark, job | {"repeat": True}))
 
     pii = {d.id: d.pii_columns for d in datasets}
-    facts = entrypoint.measure(output, inputs, contract.model_dump(mode="json"), pii)
+    rules = contract.model_dump(mode="json")
+    facts = entrypoint.measure(output, inputs, rules, pii, repeated=again)
     mask = PiiMask(datasets, case.directory)
     issues = judge_output(contract, OutputFacts.model_validate(facts), mask)
     assert {gate: found for gate, found in issues.items() if found} == {}
@@ -140,7 +143,7 @@ def finished_run(state: Path, *, gates: bool = True) -> RunStore:
         run = store.save("net_sales", f"# {attempt}", TESTS)
         for gate in ("G1", "G2", "run"):
             store.record_gate(run.id, attempt, gate, issues=[], passed_status=RunStatus.EXECUTED)
-        results: dict = {g: [] for g in ("G3", "G4", "G5", "G6")}
+        results: dict = {g: [] for g in ("G3", "G4", "G5", "G6", "G7", "G8")}
         if bad:
             results["G5"] = [{"message": "off"}]
         store.record_gates(run.id, attempt, results, passed_status=RunStatus.CHECKED)

@@ -17,6 +17,7 @@ SIMPLE_TYPES = ("string", "int", "bigint", "double", "boolean", "date", "timesta
 _DECIMAL_RE = re.compile(r"^decimal\((\d+),(\d+)\)$")
 IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _REF_RE = re.compile(r"^([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)$")
+_TABLE_RE = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$")
 _OUTPUT_EXPR_RE = re.compile(r"^(sum|count)\((\*|[a-z][a-z0-9_]*)\)$")
 _SOURCE_EXPR_RE = re.compile(r"^(sum|count)\(([a-z][a-z0-9_]*)\.(\*|[a-z][a-z0-9_]*)\)$")
 
@@ -80,10 +81,18 @@ class Dataset(_Strict):
     description: str = Field(min_length=1)
     format: DataFormat
     path: str = Field(description="Path relative to the repository root, under data/")
+    table: str | None = Field(
+        default=None, description="Postgres table that `spark-gate-mcp import` copies to path"
+    )
     columns: list[DatasetColumn] = Field(min_length=1)
 
     @model_validator(mode="after")
     def _check(self) -> Self:
+        if self.table is not None:
+            if not _TABLE_RE.match(self.table):
+                raise ValueError(f"table {self.table!r} must look like <table> or <schema>.<table>")
+            if self.format is not DataFormat.JSON:
+                raise ValueError("a dataset with a table must have format json")
         p = PurePosixPath(self.path)
         if p.is_absolute() or ".." in p.parts or p.parts[:1] != ("data",):
             raise ValueError(f"path {self.path!r} must be relative and inside data/")
@@ -192,11 +201,32 @@ class Reconciliation(_Strict):
         return m.group(2), None if m.group(3) == "*" else m.group(3)
 
 
+class Regression(_Strict):
+    """How far a total may move from the last published version."""
+
+    output: str = Field(description="Aggregate over the output, e.g. sum(revenue_eur)")
+    max_change_percent: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if not _OUTPUT_EXPR_RE.match(self.output) or self.output == "sum(*)":
+            raise ValueError(
+                f"output {self.output!r} must be sum(<column>), count(<column>) or count(*)"
+            )
+        return self
+
+    @property
+    def output_column(self) -> str | None:
+        col = _OUTPUT_EXPR_RE.match(self.output).group(2)  # type: ignore[union-attr]
+        return None if col == "*" else col
+
+
 class Contract(_Strict):
     name: Identifier = Field(description="Taken from the file name, not from the YAML")
     inputs: list[Identifier] = Field(min_length=1)
     columns: list[ContractColumn] = Field(min_length=1)
     reconciliation: list[Reconciliation] = Field(default_factory=list)
+    regression: list[Regression] = Field(default_factory=list)
     forbidden_columns: list[Identifier] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -227,6 +257,11 @@ class Contract(_Strict):
                 )
             if r.source_ref[0] not in self.inputs:
                 problems.append(f"reconciliation source {r.source!r}: not one of inputs")
+        for g in self.regression:
+            if g.output_column and g.output_column not in names:
+                problems.append(f"regression output {g.output!r}: no such output column")
+            elif g.output.startswith("sum(") and not is_numeric(types[g.output_column or ""]):
+                problems.append(f"regression output {g.output!r}: sum needs a numeric column")
         if problems:
             raise ValueError("; ".join(problems))
         return self

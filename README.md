@@ -17,7 +17,7 @@ The agent decides what to write. The server decides what is allowed, and never c
 flowchart LR
     agent([AI agent]) -->|MCP| read[Read catalog<br/>and contract]
     read --> save[Save transform<br/>and tests]
-    save --> gates{Gates<br/>G1–G6}
+    save --> gates{Gates<br/>G1–G8}
     gates -->|error + hint| save
     gates -->|all pass| human{Human<br/>approval}
     human -->|approved| publish[(New dataset<br/>version)]
@@ -48,8 +48,10 @@ human approves it on the right. Only the wait for Spark is sped up. To run it yo
 | G4 Quality | not null, unique, ranges, referential integrity |
 | G5 Reconciliation | sums and counts match the source |
 | G6 Policy | no unmasked personal data in the output |
+| G7 Repeatability | a second run, with the input rows in another order, gives the same result |
+| G8 Regression | totals stay within the contract's limit of the last published version |
 
-To check the gates themselves, CI runs [12 faulty pipelines](evals/mutants) with one defect each, such
+To check the gates themselves, CI runs [14 faulty pipelines](evals/mutants) with one defect each, such
 as an inner join that loses rows or an email under a harmless column name. Each must be stopped by the
 gate it was written for, and correct pipelines must pass on the same data.
 
@@ -96,10 +98,40 @@ and the SHA-256 of everything the approval was bound to.
 | `validate_pipeline` | problems found by gate G1, without running the code |
 | `run_tests` | results of the agent's tests, run in the sandbox (gate G2) |
 | `run_pipeline` | statistics and up to 5 output rows, personal data masked; the output stays in staging |
-| `check_quality` | result of gates G3–G6 for the whole output, with a hint for every problem |
+| `check_quality` | result of gates G3–G8 for the whole output, with a hint for every problem |
 | `request_approval` | the command a human has to run; only after all gates pass |
 | `publish_pipeline` | the new dataset version; needs a valid approval |
 | `get_run` | status and gate results of every attempt |
+
+## Postgres
+
+A dataset can come from a Postgres table. Give it a `table` in
+[datasets.yaml](catalog/datasets.yaml), next to `format: json` and a `path` under `data/postgres/`:
+
+```yaml
+- id: invoices
+  description: Invoices, one row each.
+  format: json
+  path: data/postgres/invoices.json
+  table: erp.invoices
+  columns:
+    - {name: invoice_id, type: bigint, nullable: false}
+    - {name: total_eur, type: "decimal(18,2)", nullable: false}
+```
+
+Then copy the table over JDBC. A human does this, not the agent:
+
+```bash
+docker build --target postgres -t spark-gate-mcp-postgres .
+export SPARK_GATE_MCP_POSTGRES_URL=jdbc:postgresql://host.docker.internal:5432/erp
+export SPARK_GATE_MCP_POSTGRES_USER=reader
+read -rs SPARK_GATE_MCP_POSTGRES_PASSWORD && export SPARK_GATE_MCP_POSTGRES_PASSWORD
+uv run spark-gate-mcp import invoices
+```
+
+`host.docker.internal` is this computer. For a database in a Docker network, set
+`SPARK_GATE_MCP_POSTGRES_NETWORK` to its name. Pipelines read the copy, so agent code never has a network
+or a password. Importing changed rows revokes approvals that were given for the old ones.
 
 ## Tests
 
@@ -107,7 +139,8 @@ and the SHA-256 of everything the approval was bound to.
 uv run pytest
 ```
 
-Spark tests need Java 25, and sandbox tests need the sandbox image; without them they are skipped. To
+Spark tests need Java 25, sandbox tests need the sandbox image, and Postgres tests need the image above;
+without them they are skipped. To
 run the Spark tests in Docker instead:
 
 ```bash
@@ -137,7 +170,7 @@ key number is **false pass**: all gates passed, but the result is wrong.
 | 15 tasks, with the coding rules | 15 of 15 | 0 | 0 | $0.99 | [report](evals/reports/20261228T212237-claude-sonnet-5-6-skill.md), [comparison](evals/reports/20261228T212237-claude-sonnet-5-6.comparison.md) |
 | First 10 tasks, on Spark 4.1 | 10 of 10 | 0 | 0 | $0.53 | [report](evals/reports/20261224T215035-claude-sonnet-5-6.md), [analysis](evals/reports/20261224T215035-claude-sonnet-5-6.analysis.md) |
 
-Each row is one run of small tasks. The cost is an estimate at API prices. The analysis says what the
+Each row is one run of small tasks, made before gates G7 and G8 existed. The cost is an estimate at API prices. The analysis says what the
 results do not prove.
 
 The [coding rules](.claude/skills/pyspark-pipeline/SKILL.md) are a skill that Claude Code can use in this
@@ -154,11 +187,12 @@ model solved every task without them.
 - [x] Execution in the sandbox and gate G2
 - [x] Gates G3–G6
 - [x] Human approval, versioned publishing, audit log
-- [x] Evals: 12 faulty pipelines, each caught by its gate in CI
+- [x] Evals: 14 faulty pipelines, each caught by its gate in CI
 - [x] Evals: a runner and 10 agent tasks
 - [x] A saved report from a real model
 - [x] Demo recording
 - [x] A skill with coding rules, and evals with and without it
+- [x] Gates G7 and G8, and a Postgres source
 
 ## Stack
 
@@ -171,6 +205,9 @@ Python 3.15 · PySpark 4.3 · MCP SDK 2 · pydantic · Docker · pytest · ruff 
   finds a phone number without its dashes. Neither recognises an encoded, hashed or partial value.
 - Gate G5 checks only what the contract asks for. Without reconciliation rules, a plausible wrong value
   can pass every gate, so the person who approves has to check the values.
+- Gate G7 compares two runs. A result that depends on the order of rows can still come out the same twice.
+- Gate G8 needs a rule in the contract and a published version. It sees totals, not single values.
+- Each Postgres table is copied on its own, so two tables can be from slightly different moments.
 - Approval is a local command, so an agent with shell access on the same machine can bypass it.
   The agent should have the MCP tools only; production use needs a separate service and identity.
 

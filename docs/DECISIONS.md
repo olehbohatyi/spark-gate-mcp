@@ -12,6 +12,21 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-29: Gates G7 and G8, and the Postgres source (OLE-100)
+
+**Context:** the PRD asks for "two runs give the same result", "deviation from the previous version stays within a threshold" and "Postgres source over JDBC". It leaves open how to provoke a difference, where the threshold is, and how a sandbox without a network reads a database.
+**Decision:**
+- G7 runs in `check_quality`. The second run gets the input rows in another order and one core instead of two, because a plain repetition on the same small files nearly always gives the same result, also for wrong code. The outputs are compared as multisets of rows. Floating-point values are compared to 10 digits, since a sum depends on the order of its rows. A second run that fails also fails the gate.
+- G8 compares totals, not rows: new data changes rows for good reasons. A contract may have `regression` rules, each with an `output` like in `reconciliation` and `max_change_percent`. Without rules, or before the first version, the gate passes. A change from zero has no percentage and fails.
+- If a contract has `regression` rules, the last version is part of the evidence. Publishing another version in between makes the output stale, so nobody approves a comparison that no longer holds.
+- Two more faulty pipelines, 14 in total. `after_correct` in `mutants.yaml` publishes the correct pipeline first, which G8 needs.
+- Postgres is imported, not read live. `spark-gate-mcp import <dataset>` copies the `table` of a catalog entry to its JSON Lines file. Everything after that works as for any file: hash, masking, sample, sandbox. A live connection would give agent code a network and a password, and an approval could not be bound to the input.
+- The import is a command for a human, not an MCP tool. It uses the sandbox runner with a network, in an image of its own (`--target postgres`: the sandbox plus the JDBC driver, pinned by SHA-256). No agent code is in that container.
+- The connection comes from environment variables. Docker gets their names, not their values, so the password is not in a process list.
+- Column types must be the same as in the catalog; nothing is cast silently. Rows are sorted, so an unchanged table gives an unchanged file and keeps its approvals. The old file stays until the new one is complete.
+
+**Consequences:** `check_quality` starts Spark twice instead of once. G7 can miss a dependence on row order that does not show in two runs. Tables are copied one by one, without a common transaction. A table has to fit into one file of at most 1 GB.
+
 ## 2026-12-28: Coding rules and their comparison (OLE-102)
 
 **Context:** the PRD asks for a skill with coding rules, a comparison of runs with and without it, and 5 more cases.

@@ -36,10 +36,17 @@ docker build --target sandbox -t spark-gate-mcp-sandbox .
 uv run pytest -m sandbox
 ```
 
+Tests of the Postgres import also carry the `postgres` marker and need a second image. They start a Postgres container:
+
+```bash
+docker build --target postgres -t spark-gate-mcp-postgres .
+uv run pytest tests/test_postgres.py
+```
+
 The faulty pipelines have a CI job of their own. `evals/mutants/mutants.yaml` says which gate must stop each one:
 
 ```bash
-uv run pytest tests/test_mutants.py                     # all 12, plus correct pipelines
+uv run pytest tests/test_mutants.py                     # all 14, plus correct pipelines
 uv run pytest tests/test_mutants.py -k inner_join       # one of them
 ```
 
@@ -68,6 +75,8 @@ The human approval CLI, which needs an interactive terminal:
 ```bash
 uv run spark-gate-mcp approve <run_id>
 ```
+
+`uv run spark-gate-mcp import <dataset>` copies a Postgres table to the dataset's file (README, "Postgres"). It is the only job with a network, and it never runs agent code.
 
 Run state, the audit log, staging and published versions live in `.state/` (gitignored); `SPARK_GATE_MCP_STATE_DIR` moves them. Tests always use a temporary directory.
 
@@ -101,7 +110,7 @@ Packages in `src/spark_gate_mcp/`: `server` (MCP tools, pydantic input validatio
 
 ### Run lifecycle
 
-`save_pipeline` → `validate_pipeline` (G1, static, code not executed) → `run_tests` (G2) → `run_pipeline` (output to staging) → `check_quality` (G3–G6) → `request_approval` (only when all gates pass) → human runs `spark-gate-mcp approve` → `publish_pipeline` (new dataset version). At most 5 attempts per run.
+`save_pipeline` → `validate_pipeline` (G1, static, code not executed) → `run_tests` (G2) → `run_pipeline` (output to staging) → `check_quality` (G3–G8) → `request_approval` (only when all gates pass) → human runs `spark-gate-mcp approve` → `publish_pipeline` (new dataset version). At most 5 attempts per run.
 
 Invariants that cut across modules:
 
@@ -125,7 +134,8 @@ Gates decide. The agent's own tests (G2) guarantee nothing on their own.
 | G4 Quality | not null, unique, ranges, referential integrity |
 | G5 Reconciliation | sums and counts match the source within the tolerance |
 | G6 Policy | `forbidden_columns` / input PII is absent from the output or masked |
-| G7, G8 | repeatability, regression (P1 only) |
+| G7 Repeatability | a second run on shuffled inputs gives the same rows |
+| G8 Regression | `regression` totals stay within the limit of the last published version |
 
 G1 is a second layer, not a substitute for the container. Sandbox: Docker with `--network none`, non-root, read-only inputs, CPU, memory and time limits, writes only to staging.
 
@@ -133,7 +143,7 @@ G1 is a second layer, not a substitute for the container. Sandbox: Docker with `
 
 The key metric is **false pass**: all gates pass but the result is wrong.
 
-- `evals/mutants`: 12 hand-written faulty pipelines, one defect each, no LLM. Each must be caught by its gate. They run in CI, and the target is 12 of 12.
+- `evals/mutants`: 14 hand-written faulty pipelines, one defect each, no LLM. Each must be caught by its gate. They run in CI, and the target is 14 of 14.
 - `evals/cases`: 15 agent tasks, each with fixtures, a contract and a hidden reference result that the agent must never see. Compare with the reference ignoring row order.
 - Each report in `evals/reports/` records the model, git sha, dataset hash and cost limit. The model and the per-run cost limit are set in config. The project is not done without a saved report from a real model.
 
