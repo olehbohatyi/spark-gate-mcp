@@ -271,7 +271,7 @@ def test_wrong_output_is_rejected_by_every_gate(
     out = call("check_quality", run_id=run_id)
     assert out["status"] == "rejected"
     gates = {g["gate"]: g for g in out["gates"]}
-    assert {g for g in gates if gates[g]["passed"]} == {"G4"}
+    assert {g for g in gates if gates[g]["passed"]} == {"G4", "G7", "G8"}
     assert "phone" in gates["G3"]["issues"][0]["message"]
     assert "sum(revenue_eur) is 40.00" in gates["G5"]["issues"][0]["message"]
     messages = [i["message"] for i in gates["G6"]["issues"]]
@@ -347,6 +347,7 @@ def test_a_check_that_cannot_finish_decides_nothing(
         run_id, 1, "run", issues=[], passed_status=RunStatus.EXECUTED, evidence=evidence
     )
     timeout = SandboxResult(SandboxStatus.TIMEOUT, "", 180)
+    fake_sandbox(monkeypatch, timeout)
     monkeypatch.setattr(
         "spark_gate_mcp.server.app.measure_output", lambda *_, **__: (timeout, None)
     )
