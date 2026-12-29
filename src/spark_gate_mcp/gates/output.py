@@ -1,4 +1,4 @@
-"""G3 to G6: compare a finished output with the contract a human wrote.
+"""G3 to G8: compare a finished output with the contract a human wrote.
 
 A container without agent code measures the output; this module decides what the facts mean.
 Whatever could not be measured does not pass.
@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from spark_gate_mcp.catalog import Contract, ContractColumn, Reconciliation
+from spark_gate_mcp.catalog import Contract, ContractColumn, Reconciliation, Regression
 from spark_gate_mcp.catalog.sample import safe_text
 from spark_gate_mcp.sandbox import OutputFacts
 from spark_gate_mcp.sandbox.explain import explain_error
@@ -33,6 +33,8 @@ def judge_output(
         "G4": _quality(contract, facts),
         "G5": _reconciliation(contract, facts),
         "G6": _policy(contract, facts, mask),
+        "G7": _repeatability(facts),
+        "G8": _regression(contract, facts),
     }
     for gate, error in facts.errors.items():
         why = explain_error(error, mask=mask)
@@ -179,6 +181,61 @@ def _policy(contract: Contract, facts: OutputFacts, mask: Mask) -> list[OutputIs
             )
         )
     return issues
+
+
+def _repeatability(facts: OutputFacts) -> list[OutputIssue]:
+    if facts.repeated is None:
+        return [OutputIssue(message="The second run was not compared.", hint="Try again.")]
+    if not any(facts.repeated):
+        return []
+    first, second = facts.repeated
+    return [
+        OutputIssue(
+            message="A second run on the same data, in another row order, gave another result: "
+            f"{first} rows are only in the first and {second} only in the second.",
+            hint="Look for row_number or first over an order with ties, for limit without a full "
+            "order, and for random values or the current time.",
+        )
+    ]
+
+
+def _regression(contract: Contract, facts: OutputFacts) -> list[OutputIssue]:
+    if facts.history is None:  # nothing is published yet
+        return []
+    issues = []
+    history = [*facts.history, *[None] * len(contract.regression)]
+    for rule, pair in zip(contract.regression, history, strict=False):
+        if pair is None:
+            issues.append(
+                OutputIssue(
+                    message=f"{rule.output} was not compared with the last version: the column "
+                    "is missing or has the wrong type.",
+                    hint="Fix what G3 reports. If G3 passed, the last version has other columns: "
+                    "tell the user.",
+                )
+            )
+        elif issue := _change(rule, *pair):
+            issues.append(issue)
+    return issues
+
+
+def _change(rule: Regression, now: str | None, before: str | None) -> OutputIssue | None:
+    new, old = Decimal(now or 0), Decimal(before or 0)
+    if new == old:
+        return None
+    if new.is_finite() and old.is_finite() and old:
+        percent = abs((new - old) / old * 100)
+        if percent <= Decimal(str(rule.max_change_percent)):
+            return None
+        off = f"That is a change of {percent:.1f}%"
+    else:
+        off = "That cannot be given in percent"
+    return OutputIssue(
+        message=f"{rule.output} is {new:f}, in the last published version it is {old:f}. "
+        f"{off}, the contract allows {rule.max_change_percent:g}%.",
+        hint="Look for lost or repeated rows. If the change is real, tell the user: only a human "
+        "can change the limit.",
+    )
 
 
 def _not_checked(what: str) -> OutputIssue:

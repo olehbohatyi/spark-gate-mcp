@@ -18,6 +18,7 @@ from spark_gate_mcp.catalog.models import (
     Dataset,
     DatasetColumn,
     Reconciliation,
+    Regression,
 )
 
 __all__ = [
@@ -33,6 +34,7 @@ __all__ = [
     "DatasetColumn",
     "Issue",
     "Reconciliation",
+    "Regression",
     "load_catalog",
     "load_contract",
     "load_contracts",

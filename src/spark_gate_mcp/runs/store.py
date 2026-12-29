@@ -24,7 +24,7 @@ from typing import Any
 STATE_DIR_ENV = "SPARK_GATE_MCP_STATE_DIR"
 MAX_ATTEMPTS = 5
 RUN_STEP = "run"  # the entry for run_pipeline among the gate results
-OUTPUT_GATES = ("G3", "G4", "G5", "G6")
+OUTPUT_GATES = ("G3", "G4", "G5", "G6", "G7", "G8")
 RUN_ID_RE = re.compile(r"^run_[0-9a-f]{16}$")
 
 _SCHEMA = """
@@ -102,7 +102,7 @@ class RunStatus(StrEnum):
     VALIDATED = "validated"  # G1 passed
     TESTED = "tested"  # G2 passed
     EXECUTED = "executed"  # the output is in staging
-    CHECKED = "checked"  # G3 to G6 passed on that output
+    CHECKED = "checked"  # G3 to G8 passed on that output
     PENDING_APPROVAL = "pending_approval"  # waiting for a human
     APPROVED = "approved"
     PUBLISHED = "published"  # final: the next save opens a new run
@@ -229,6 +229,14 @@ class RunStore:
     def published(self, name: str) -> Path:
         """The directory with the published versions of a dataset."""
         return self._directory / "published" / name
+
+    def last_version(self, name: str) -> Path | None:
+        """The data of the last published version of a dataset."""
+        with self._transaction() as db:
+            [version] = db.execute(
+                "SELECT max(version) FROM versions WHERE name = ?", (name,)
+            ).fetchone()
+        return self.published(name) / f"v{version}" / "data" if version else None
 
     def save(self, name: str, code: str, tests: str) -> Run:
         """Store a new version: the next attempt of the pipeline's run, or a new run.

@@ -68,7 +68,8 @@ def _check(store: RunStore, run: Run, root: Path) -> tuple[dict[str, str], Shown
         contract = load_contract(path, catalog)
         inputs = [ds for name in contract.inputs if (ds := catalog.get(name))]
         output = store.staged_output(run)
-        evidence = collect_evidence(run.current.code, path, inputs, root, output)
+        previous = store.last_version(run.name) if contract.regression else None
+        evidence = collect_evidence(run.current.code, path, inputs, root, output, previous)
         mask = PiiMask(inputs, root)
     except (CatalogError, SampleError, OSError) as e:
         raise ReviewError(f"The run cannot be reviewed: {e}") from e

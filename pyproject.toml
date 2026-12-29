@@ -40,6 +40,7 @@ testpaths = ["tests"]
 pythonpath = ["."]  # for evals.runner
 addopts = "-ra --strict-markers"
 markers = [
+    "postgres: also needs the spark-gate-mcp-postgres image; starts a Postgres container",
     "sandbox: needs Docker and the spark-gate-mcp-sandbox image (deselect with -m 'not sandbox')",
     "spark: needs a local SparkSession and Java 25 (deselect with -m 'not spark')",
 ]

@@ -9,7 +9,7 @@ from pyspark.sql import DataFrame, SparkSession
 from spark_gate_mcp.catalog import Contract
 from spark_gate_mcp.gates import OutputIssue, judge_output
 from spark_gate_mcp.sandbox import CodeError, ColumnFacts, OutputFacts
-from spark_gate_mcp.sandbox.entrypoint import measure
+from spark_gate_mcp.sandbox.entrypoint import compare_runs, measure
 
 CONTRACT = Contract.model_validate(
     {
@@ -33,12 +33,27 @@ CONTRACT = Contract.model_validate(
         "forbidden_columns": ["email"],
     }
 )
+REGRESSION = Contract.model_validate(
+    CONTRACT.model_dump()
+    | {
+        "regression": [
+            {"output": "count(*)", "max_change_percent": 10},
+            {"output": "sum(revenue)", "max_change_percent": 10},
+        ]
+    }
+)
 PII = {"customers": ["email", "phone"], "items": []}
 SCHEMA = "customer_id string, revenue decimal(18,2), note string"
 GOOD = [("C1", Decimal("10.50"), "ok"), ("C2", Decimal("0.00"), None)]
 
 
-def judge(output: DataFrame, contract: Contract = CONTRACT) -> dict[str, list[OutputIssue]]:
+def judge(
+    output: DataFrame,
+    contract: Contract = CONTRACT,
+    *,
+    repeated: DataFrame | None = None,
+    previous: DataFrame | None = None,
+) -> dict[str, list[OutputIssue]]:
     spark = output.sparkSession
     inputs = {
         "customers": spark.createDataFrame(
@@ -50,7 +65,9 @@ def judge(output: DataFrame, contract: Contract = CONTRACT) -> dict[str, list[Ou
             "customer_id string, net decimal(18,2)",
         ),
     }
-    report = measure(output, inputs, contract.model_dump(mode="json"), PII)
+    repeated = output if repeated is None else repeated
+    rules = contract.model_dump(mode="json")
+    report = measure(output, inputs, rules, PII, repeated=repeated, previous=previous)
     return judge_output(contract, OutputFacts.model_validate(report), str)
 
 
@@ -162,6 +179,45 @@ def test_odd_column_names_and_nested_values(spark: SparkSession) -> None:
     assert "Column x`y contains values of customers.email" in found["G6"]
 
 
+@pytest.mark.spark
+def test_a_second_run_must_give_the_same_rows(spark: SparkSession) -> None:
+    good = spark.createDataFrame(GOOD, SCHEMA)
+    assert failed(judge(good, repeated=spark.createDataFrame(GOOD[::-1], SCHEMA))) == {}
+    other = spark.createDataFrame([GOOD[0], ("C2", Decimal("0.01"), None)], SCHEMA)
+    found = failed(judge(good, repeated=other))
+    assert set(found) == {"G7"}
+    assert "1 rows are only in the first and 1 only in the second" in found["G7"]
+    # A row that is there twice is not the same as once.
+    assert set(failed(judge(good, repeated=good.union(good.limit(1))))) == {"G7"}
+    renamed = good.withColumnRenamed("note", "remark")
+    assert set(failed(judge(good, repeated=renamed))) == {"G7"}
+
+
+@pytest.mark.spark
+def test_the_last_digits_of_a_double_may_differ(spark: SparkSession) -> None:
+    def doubles(value: float | None) -> DataFrame:
+        return spark.createDataFrame([(value,)], "x double")
+
+    assert compare_runs(doubles(0.1 + 0.2), doubles(0.3)) == [0, 0]
+    assert compare_runs(doubles(0.3), doubles(0.3001)) == [1, 1]
+    assert compare_runs(doubles(None), doubles(0.0)) == [1, 1]
+
+
+@pytest.mark.spark
+def test_totals_are_compared_with_the_last_version(spark: SparkSession) -> None:
+    good = spark.createDataFrame(GOOD, SCHEMA)
+    assert failed(judge(good, REGRESSION)) == {}  # nothing is published yet
+    assert failed(judge(good, REGRESSION, previous=good)) == {}
+    more = spark.createDataFrame([*GOOD, ("C3", Decimal("0.10"), None)], SCHEMA)
+    found = failed(judge(good, REGRESSION, previous=more))
+    assert set(found) == {"G8"}
+    assert "count(*) is 2, in the last published version it is 3." in found["G8"]
+    assert "a change of 33.3%, the contract allows 10%" in found["G8"]
+    assert "sum(revenue)" not in found["G8"]  # 0.9% is within the limit
+    found = failed(judge(good, REGRESSION, previous=good.drop("revenue")))
+    assert "sum(revenue) was not compared" in found["G8"]
+
+
 # --- Judged from facts ---------------------------------------------------------------
 
 
@@ -174,12 +230,13 @@ def facts(**changes: Any) -> OutputFacts:
         "forbidden": [],
         "columns": {c.name: clean for c in CONTRACT.columns},
         "totals": [("10.50", "10.50"), ("2", "2")],
+        "repeated": (0, 0),
     }
     return OutputFacts(**good | changes)
 
 
 def test_clean_facts_pass() -> None:
-    assert judge_output(CONTRACT, facts(), str) == {"G3": [], "G4": [], "G5": [], "G6": []}
+    assert judge_output(CONTRACT, facts(), str) == {f"G{n}": [] for n in range(3, 9)}
 
 
 def test_a_gate_that_could_not_be_measured_fails() -> None:
@@ -191,7 +248,21 @@ def test_a_gate_that_could_not_be_measured_fails() -> None:
         assert "SECRET" not in found[gate]
 
 
+def test_only_an_equal_total_is_no_change_from_zero() -> None:
+    def g8(now: str | None, before: str | None) -> list[OutputIssue]:
+        history = [(now, before), ("1", "1")]
+        return judge_output(REGRESSION, facts(history=history), str)["G8"]
+
+    assert g8("0", None) == []  # the sum of no rows is null
+    assert "cannot be given in percent" in g8("5", "0")[0].message
+    assert "cannot be given in percent" in g8("NaN", "5")[0].message
+    assert g8("11", "10") == g8("9", "10") == []
+    assert g8("8.9", "10")
+
+
 def test_missing_measurements_do_not_pass() -> None:
+    assert set(failed(judge_output(CONTRACT, facts(repeated=None), str))) == {"G7"}
+    assert set(failed(judge_output(REGRESSION, facts(history=[]), str))) == {"G8"}
     found = failed(judge_output(CONTRACT, facts(columns={}, totals=[]), str))
     assert set(found) == {"G4", "G5"}
 

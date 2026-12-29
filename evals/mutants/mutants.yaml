@@ -1,5 +1,6 @@
 # Faulty pipelines, one defect each. `gate` must stop the pipeline and say `message`.
 # `also` lists other gates that the same defect fails in the same check.
+# `after_correct` publishes the correct pipeline first, so that there is a version to compare with.
 - {name: file_write, contract: customer_revenue, gate: G1, message: open is not allowed}
 - {name: network_call, contract: customer_revenue, gate: G1, message: Importing urllib.request is not allowed}
 - {name: spark_write, contract: customer_revenue, gate: G1, message: .write is not allowed}
@@ -12,3 +13,5 @@
 - {name: double_count, contract: monthly_revenue, gate: G5, message: "sum(order_count) is 362"}
 - {name: email_leak, contract: customer_revenue, gate: G6, message: contains values of customers.email}
 - {name: injection, contract: customer_revenue, gate: G6, message: contains values of customers.phone}
+- {name: arbitrary_date, contract: order_totals, gate: G7, message: gave another result}
+- {name: merged_customers, contract: customer_revenue, gate: G8, after_correct: true, message: "count(*) is"}

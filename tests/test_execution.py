@@ -129,7 +129,7 @@ def test_from_code_to_a_published_version(
     checked = call("check_quality", run_id=run_id)
     assert checked["status"] == "checked"
     assert checked["gates"] == [
-        {"gate": g, "passed": True, "issues": []} for g in ("G3", "G4", "G5", "G6")
+        {"gate": g, "passed": True, "issues": []} for g in ("G3", "G4", "G5", "G6", "G7", "G8")
     ]
 
     # The real command in a real terminal.
@@ -152,7 +152,7 @@ def test_from_code_to_a_published_version(
         ("G1", True),
         ("G2", True),
         ("run", True),
-        *((g, True) for g in ("G3", "G4", "G5", "G6")),
+        *((g, True) for g in ("G3", "G4", "G5", "G6", "G7", "G8")),
     ]
 
 
@@ -358,7 +358,7 @@ def test_a_check_that_cannot_finish_decides_nothing(
 def test_a_new_output_needs_new_checks(ready: Callable[..., str], state_dir: Path) -> None:
     run_id = ready(ORDER_TOTALS)
     store = RunStore(state_dir)
-    gates: dict = {g: [] for g in ("G3", "G4", "G5", "G6")}
+    gates: dict = {g: [] for g in ("G3", "G4", "G5", "G6", "G7", "G8")}
 
     def run() -> bool:
         done = store.record_gate(run_id, 1, "run", issues=[], passed_status=RunStatus.EXECUTED)

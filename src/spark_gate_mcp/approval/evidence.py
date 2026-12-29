@@ -17,9 +17,17 @@ type Evidence = dict[str, str]
 
 
 def collect_evidence(
-    code: str, contract: Path, inputs: Sequence[Dataset], root: Path, output: Path | None = None
+    code: str,
+    contract: Path,
+    inputs: Sequence[Dataset],
+    root: Path,
+    output: Path | None = None,
+    previous: Path | None = None,
 ) -> Evidence:
-    """Hash everything a result depends on. Raises OSError if a file cannot be read."""
+    """Hash everything a result depends on. Raises OSError if a file cannot be read.
+
+    ``previous`` is the data of the version that gate G8 compared the output with.
+    """
     evidence = {"code": hashlib.sha256(code.encode()).hexdigest(), "contract": _file(contract)}
     for ds in inputs:
         # The catalog entry decides how the file is read and what counts as PII.
@@ -27,6 +35,8 @@ def collect_evidence(
         evidence[f"input {ds.id}"] = _text(f"{entry}\n{_file(root / ds.path)}")
     if output is not None:
         evidence["output"] = hash_directory(output)
+    if previous is not None:
+        evidence["last version"] = _text(f"{previous.parent.name}\n{hash_directory(previous)}")
     return evidence
 
 

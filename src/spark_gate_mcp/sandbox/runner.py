@@ -36,6 +36,8 @@ MAX_FILE_BYTES = 1024**3
 MAX_REPORT_BYTES = 1024**2
 DOCKER_TIMEOUT_S = 30
 SAMPLE_ROWS = 5
+# Without a network only "localhost" resolves, and Java looks up its own host name.
+NO_NETWORK = ("--network", "none", "--hostname", "localhost")
 # If the server dies, nobody removes the container; it then stops by itself this much later.
 ORPHAN_GRACE_S = 60
 
@@ -121,6 +123,8 @@ class OutputFacts(BaseModel):
     columns: dict[str, ColumnFacts] = {}  # only columns with the right type
     totals: list[tuple[str | None, str | None] | None] = []  # output and source, per rule
     pii: list[tuple[str, str]] = []  # output column, <input>.<column> whose values it has
+    repeated: tuple[int, int] | None = None  # rows that only the first or second run has
+    history: list[tuple[str | None, str | None] | None] | None = None  # now and before, per rule
     errors: dict[str, CodeError] = {}  # gate -> why it could not be measured
 
 
@@ -139,10 +143,14 @@ def run_transform(
     *,
     root: Path,
     staging: Path,
+    repeat: bool = False,
     limits: Limits | None = None,
     image: str = IMAGE,
 ) -> SandboxResult:
     """Run ``transform`` from ``code`` over the datasets and write Parquet to ``staging``.
+
+    ``repeat`` shuffles the rows of the inputs and uses one core, so that a result which
+    depends on the order of rows comes out differently.
 
     ``root`` is the project root that dataset paths are relative to. ``staging`` must be
     empty or missing, and is emptied again unless the run succeeds.
@@ -155,7 +163,11 @@ def run_transform(
     ok = False
     try:
         result = _run_job(
-            {"mode": "transform", "inputs": spec},
+            {
+                "mode": "transform",
+                "inputs": spec,
+                **({"repeat": True, "cores": 1} if repeat else {}),
+            },
             {"pipeline.py": code},
             mounts,
             staging=staging,
@@ -198,17 +210,25 @@ def measure_output(
     inputs: Sequence[Dataset],
     *,
     root: Path,
+    repeated: Path | None = None,
+    previous: Path | None = None,
     limits: Limits | None = None,
     image: str = IMAGE,
 ) -> tuple[SandboxResult, OutputFacts | None]:
-    """Compare an output with its contract and inputs, without any agent code around."""
+    """Compare an output with its contract and inputs, without any agent code around.
+
+    ``repeated`` is the output of a second run, ``previous`` the last published version.
+    """
+    others = {"repeated": repeated, "previous": previous}
     spec = {
         "mode": "measure",
         "inputs": _input_spec(inputs),
         "contract": contract.model_dump(mode="json"),
         "pii": {ds.id: ds.pii_columns for ds in inputs},
+        **{name: path is not None for name, path in others.items()},
     }
     mounts = [_mount(output.resolve(), "/output"), *_input_mounts(inputs, root)]
+    mounts += [_mount(path.resolve(), f"/{name}") for name, path in others.items() if path]
     return _run_report(OutputFacts, spec, {}, mounts, limits, image)
 
 
@@ -252,8 +272,12 @@ def _run_job(
     expected: str,
     limits: Limits | None,
     image: str,
+    network: Sequence[str] = NO_NETWORK,
 ) -> SandboxResult:
-    """Run the entrypoint once. ``expected`` is the file a successful run leaves in staging."""
+    """Run the entrypoint once. ``expected`` is the file a successful run leaves in staging.
+
+    ``network`` holds docker options. Only a job without agent code may change it.
+    """
     limits = limits or Limits()
     if os.getuid() == 0:
         raise SandboxError("refusing to run as root: the container uses the caller's user id")
@@ -271,7 +295,7 @@ def _run_job(
             _mount(staging, "/staging", readonly=False),
             *mounts,
         ]
-        return _run_container(image, all_mounts, limits, staging, expected)
+        return _run_container(image, all_mounts, limits, staging, expected, network)
 
 
 def _input_mounts(inputs: Sequence[Dataset], root: Path) -> list[str]:
@@ -310,11 +334,12 @@ def _mount(source: Path, target: str, *, readonly: bool = True) -> str:
     return out.getvalue()
 
 
-def _command(name: str, image: str, mounts: Sequence[str], limits: Limits) -> list[str]:
+def _command(
+    name: str, image: str, mounts: Sequence[str], limits: Limits, network: Sequence[str]
+) -> list[str]:
     return [
         *("docker", "run", "--name", name, "--label", LABEL, "--pull", "never", "--init"),
-        # Without a network only "localhost" resolves, and Java looks up its own host name.
-        *("--network", "none", "--hostname", "localhost"),
+        *network,
         *("--user", f"{os.getuid()}:{os.getgid()}"),
         *("--cap-drop", "ALL", "--security-opt", "no-new-privileges"),
         # Spark unpacks native libraries into /tmp and loads them, hence exec.
@@ -330,13 +355,18 @@ def _command(name: str, image: str, mounts: Sequence[str], limits: Limits) -> li
 
 
 def _run_container(
-    image: str, mounts: Sequence[str], limits: Limits, staging: Path, expected: str
+    image: str,
+    mounts: Sequence[str],
+    limits: Limits,
+    staging: Path,
+    expected: str,
+    network: Sequence[str],
 ) -> SandboxResult:
     name = f"spark-gate-mcp-{uuid.uuid4().hex}"
     started = time.monotonic()
     try:
         proc = subprocess.Popen(
-            _command(name, image, mounts, limits),
+            _command(name, image, mounts, limits, network),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

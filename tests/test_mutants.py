@@ -18,6 +18,7 @@ from mcp import Client
 
 from spark_gate_mcp.catalog import REPO_ROOT
 from spark_gate_mcp.gates import check_static
+from spark_gate_mcp.runs import RunStore
 from spark_gate_mcp.server import build_server
 
 MUTANTS = REPO_ROOT / "evals/mutants"
@@ -82,6 +83,18 @@ def attempt(call: Call, contract: str, code: str) -> tuple[str, dict[str, str]]:
     }
 
 
+def publish(call: Call, state_dir: Path, contract: str, code: str) -> None:
+    """Publish a version. The decision goes straight to the store: no human is at hand."""
+    run_id, failed = attempt(call, contract, code)
+    assert failed == {}
+    call("request_approval", run_id=run_id)
+    store = RunStore(state_dir)
+    approval = store.get(run_id).approval
+    assert approval is not None
+    store.decide(run_id, 1, approval.evidence, approved=True, approver="test")
+    assert call("publish_pipeline", run_id=run_id)["status"] == "published"
+
+
 @pytest.mark.parametrize(
     "case",
     [
@@ -91,7 +104,9 @@ def attempt(call: Call, contract: str, code: str) -> tuple[str, dict[str, str]]:
         for case in CASES
     ],
 )
-def test_mutant_is_caught_by_its_gate(call: Call, case: dict[str, Any]) -> None:
+def test_mutant_is_caught_by_its_gate(call: Call, case: dict[str, Any], state_dir: Path) -> None:
+    if case.get("after_correct"):
+        publish(call, state_dir, case["contract"], CORRECT[case["contract"]].read_text())
     code = (MUTANTS / f"{case['name']}.py").read_text()
     run_id, failed = attempt(call, case["contract"], code)
     assert set(failed) == {case["gate"], *case.get("also", [])}, failed
@@ -110,9 +125,9 @@ def test_a_correct_pipeline_passes(call: Call, contract: str) -> None:
 
 def test_the_set_is_complete() -> None:
     names = [case["name"] for case in CASES]
-    assert len(names) == len(set(names)) == 12
+    assert len(names) == len(set(names)) == 14
     assert set(names) == {p.stem for p in MUTANTS.glob("*.py")}
-    assert {case["gate"] for case in CASES} == {f"G{n}" for n in range(1, 7)}
+    assert {case["gate"] for case in CASES} == {f"G{n}" for n in range(1, 9)}
     assert set(CORRECT) == {p.stem for p in (REPO_ROOT / "contracts").glob("*.yaml")}
 
 

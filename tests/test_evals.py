@@ -140,7 +140,7 @@ def finished_run(state: Path, *, gates: bool = True) -> RunStore:
         run = store.save("net_sales", f"# {attempt}", TESTS)
         for gate in ("G1", "G2", "run"):
             store.record_gate(run.id, attempt, gate, issues=[], passed_status=RunStatus.EXECUTED)
-        results: dict = {g: [] for g in ("G3", "G4", "G5", "G6")}
+        results: dict = {g: [] for g in ("G3", "G4", "G5", "G6", "G7", "G8")}
         if bad:
             results["G5"] = [{"message": "off"}]
         store.record_gates(run.id, attempt, results, passed_status=RunStatus.CHECKED)

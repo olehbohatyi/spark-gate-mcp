@@ -13,6 +13,7 @@ import pytest
 from pyspark.sql import SparkSession
 
 from spark_gate_mcp.sandbox import IMAGE
+from spark_gate_mcp.sandbox.postgres import IMAGE as POSTGRES_IMAGE
 
 SPARK_JAVA_MAJOR = 25
 # Set where Spark tests must run (CI, the Spark image): a missing Java 25 then fails
@@ -42,26 +43,30 @@ def java_major() -> int | None:
     return int(match.group(2)) if major == 1 and match.group(2) else major
 
 
-def sandbox_problem() -> str | None:
-    """Why sandbox tests cannot run here, or None."""
+def sandbox_problem(image: str = IMAGE) -> str | None:
+    """Why tests that need this image cannot run here, or None."""
     try:
         done = subprocess.run(
-            ["docker", "image", "inspect", IMAGE], capture_output=True, timeout=30, check=False
+            ["docker", "image", "inspect", image],
+            capture_output=True,
+            timeout=30,
+            check=False,
         )
     except OSError, subprocess.TimeoutExpired:
         return "Docker is not available"
     if done.returncode:
-        return f"Docker is not running or has no image {IMAGE}"
+        return f"Docker is not running or has no image {image}"
     return None
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    _check_sandbox([item for item in items if item.get_closest_marker("sandbox")])
+    for marker, image in (("sandbox", IMAGE), ("postgres", POSTGRES_IMAGE)):
+        _check_sandbox([item for item in items if item.get_closest_marker(marker)], image)
     _check_spark([item for item in items if item.get_closest_marker("spark")])
 
 
-def _check_sandbox(sandbox_items: list[pytest.Item]) -> None:
-    if not sandbox_items or not (reason := sandbox_problem()):
+def _check_sandbox(sandbox_items: list[pytest.Item], image: str) -> None:
+    if not sandbox_items or not (reason := sandbox_problem(image)):
         return
     if os.environ.get(REQUIRE_SANDBOX_ENV) == "1":
         raise pytest.UsageError(f"{reason}; {REQUIRE_SANDBOX_ENV}=1 forbids skipping sandbox tests")

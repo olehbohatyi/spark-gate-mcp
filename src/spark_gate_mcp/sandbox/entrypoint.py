@@ -30,6 +30,8 @@ OUTPUT = "/staging/output"
 REPORT = Path("/staging/report.json")
 ERROR = Path("/staging/error.json")
 
+REPEAT_SEED = 7
+JDBC_DRIVER = "/opt/postgresql.jar"
 MAX_TEXT_CHARS = 4000
 MAX_FAILURES = 20
 MAX_COLUMNS = 50
@@ -51,7 +53,7 @@ WORKER_LINE = re.compile(r'File "(/job/(?:test_)?pipeline\.py)", line (\d+)')
 def start_spark(job):
     from pyspark.sql import SparkSession
 
-    spark = (
+    builder = (
         SparkSession.builder.master(f"local[{job['cores']}]")
         .appName("spark-gate-mcp-sandbox")
         .config("spark.driver.memory", f"{job['heap_mb']}m")
@@ -61,8 +63,10 @@ def start_spark(job):
         .config("spark.ui.showConsoleProgress", "false")
         .config("spark.sql.shuffle.partitions", str(job["cores"]))
         .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
     )
+    if job["mode"] == "import":
+        builder = builder.config("spark.driver.extraClassPath", JDBC_DRIVER)
+    spark = builder.getOrCreate()
     spark.sparkContext.setLogLevel("ERROR")
     return spark
 
@@ -113,6 +117,8 @@ def describe(error):
 
 
 def load_inputs(spark, job):
+    from pyspark.sql.functions import rand
+
     inputs = {}
     for item in job["inputs"]:
         # FAILFAST: a value that does not fit its declared type is an error, not a null.
@@ -121,7 +127,10 @@ def load_inputs(spark, job):
             # enforceSchema=false makes Spark compare the header with the schema.
             reader = reader.option("header", True).option("enforceSchema", False)
         path = str(INPUTS / item["file"])
-        inputs[item["id"]] = reader.format(item["format"]).load(path)
+        frame = reader.format(item["format"]).load(path)
+        if job.get("repeat"):  # files have no order that a pipeline may rely on
+            frame = frame.orderBy(rand(REPEAT_SEED))
+        inputs[item["id"]] = frame
     return inputs
 
 
@@ -237,21 +246,71 @@ def run_profile(job):
     spark.stop()
 
 
+def run_import(job):
+    """Copy a Postgres table to one JSON Lines file. The only mode with a network."""
+    from pyspark.sql import functions as F
+
+    spark = start_spark(job)
+    table = (
+        spark.read.format("jdbc")
+        .option("driver", "org.postgresql.Driver")
+        .option("url", os.environ["SPARK_GATE_MCP_POSTGRES_URL"])
+        .option("user", os.environ["SPARK_GATE_MCP_POSTGRES_USER"])
+        .option("password", os.environ["SPARK_GATE_MCP_POSTGRES_PASSWORD"])
+        .option("dbtable", ".".join(f'"{part}"' for part in job["table"].split(".")))
+        .option("fetchsize", 10000)
+        .load()
+    )
+    actual = {f.name: f.dataType.simpleString() for f in table.schema.fields}
+    problems = [
+        f"column {c['name']} is {actual.get(c['name'], 'missing')}, the catalog says {c['type']}"
+        for c in job["columns"]
+        if actual.get(c["name"]) != c["type"]
+    ]
+    if problems:
+        raise ValueError("; ".join(problems))
+    names = [c["name"] for c in job["columns"]]
+    # JSON has no decimal, and Spark would cut a timestamp to milliseconds.
+    exact = [
+        F.col(n).cast("string").alias(n) if actual[n].startswith(("decimal", "timestamp")) else n
+        for n in names
+    ]
+    # Sorted, so that the same rows always give the same file and the same hash.
+    rows = table.select(exact).repartition(1).sortWithinPartitions(*names)
+    rows.write.json(OUTPUT)
+    # Check what was written, not the table: it may have changed since.
+    schema = ", ".join(f"`{c['name']}` {c['type']}" for c in job["columns"])
+    copy = spark.read.schema(schema).option("mode", "FAILFAST").json(OUTPUT)
+    required = [c["name"] for c in job["columns"] if not c["nullable"]]
+    counts = copy.agg(
+        F.count(F.lit(1)), *(F.count(F.when(F.col(n).isNull(), 1)) for n in required)
+    ).first()
+    nulls = [n for n, found in zip(required, counts[1:], strict=True) if found]
+    if nulls:
+        raise ValueError(f"the catalog allows no nulls, but there are some in: {', '.join(nulls)}")
+    REPORT.write_text(json.dumps({"row_count": counts[0]}), encoding="utf-8")
+    spark.stop()
+
+
 def run_measure(job):
     spark = start_spark(job)
     table = spark.read.parquet("/output")
-    report = measure(table, load_inputs(spark, job), job["contract"], job["pii"])
+    others = {
+        name: spark.read.parquet(f"/{name}") for name in ("repeated", "previous") if job[name]
+    }
+    report = measure(table, load_inputs(spark, job), job["contract"], job["pii"], **others)
     REPORT.write_text(json.dumps(report), encoding="utf-8")
     spark.stop()
 
 
-def measure(table, inputs, contract, pii):
-    """Collect the facts gates G3 to G6 need. The host decides what they mean.
+def measure(table, inputs, contract, pii, repeated=None, previous=None):
+    """Collect the facts gates G3 to G8 need. The host decides what they mean.
 
     ``pii`` maps an input to its PII columns. No cell of the output is part of the result.
     A gate whose measurement fails gets an entry in ``errors`` instead.
     """
     fields = table.schema.fields
+    original = table
     # Agent code picked the names, so address the columns by position.
     table = table.toDF(*(f"c{i}" for i in range(len(fields))))
     names = {f.name: f"c{i}" for i, f in enumerate(fields)}
@@ -275,6 +334,10 @@ def measure(table, inputs, contract, pii):
         "G5": ("totals", lambda: measure_totals(table, usable, inputs, contract)),
         "G6": ("pii", lambda: find_pii(table, all_names, inputs, pii)),
     }
+    if repeated is not None:
+        steps["G7"] = ("repeated", lambda: compare_runs(original, repeated))
+    if previous is not None:
+        steps["G8"] = ("history", lambda: measure_history(table, usable, previous, contract))
     for gate, (key, step) in steps.items():
         try:
             report[key] = step()
@@ -337,15 +400,51 @@ def measure_columns(table, usable, inputs, contract):
     return result
 
 
-def measure_totals(table, usable, inputs, contract):
-    """Both sides of every reconciliation rule as text; None for a rule that cannot run."""
+def total(frame, function, column):
     from pyspark.sql import functions as F
 
-    def total(frame, function, column):
-        col = F.lit(1) if column is None else F.col(column)
-        value = F.sum(col) if function == "sum" else F.count(col)
-        return frame.agg(value.cast("string")).first()[0]
+    col = F.lit(1) if column is None else F.col(column)
+    value = F.sum(col) if function == "sum" else F.count(col)
+    return frame.agg(value.cast("string")).first()[0]
 
+
+def compare_runs(table, again):
+    """How many rows only the first and only the second run has."""
+    from pyspark.sql import functions as F
+
+    def as_text(frame):
+        columns = []
+        for i, field in enumerate(frame.schema.fields):
+            col = F.col(f"c{i}")
+            if field.dataType.typeName() in ("float", "double"):
+                # The last digits of a sum depend on the order of its rows.
+                col = F.when(col.isNotNull(), F.format_string("%.9e", col.cast("double")))
+            columns.append(col.cast("string"))
+        return frame.toDF(*(f"c{i}" for i in range(len(columns)))).select(columns)
+
+    if table.schema.simpleString() != again.schema.simpleString():
+        return [table.count(), again.count()]
+    first, second = as_text(table), as_text(again)
+    return [first.exceptAll(second).count(), second.exceptAll(first).count()]
+
+
+def measure_history(table, usable, previous, contract):
+    """Every regression rule now and in the last version; None for a rule that cannot run."""
+    history = []
+    for rule in contract["regression"]:
+        function, column = re.fullmatch(r"(\w+)\((.+)\)", rule["output"]).groups()
+        if column == "*":
+            history.append([total(table, function, None), total(previous, function, None)])
+        elif column in usable and column in previous.columns:
+            now = total(table, function, usable[column])
+            history.append([now, total(previous, function, column)])
+        else:
+            history.append(None)
+    return history
+
+
+def measure_totals(table, usable, inputs, contract):
+    """Both sides of every reconciliation rule as text; None for a rule that cannot run."""
     totals = []
     for rule in contract["reconciliation"]:
         function, column = re.fullmatch(r"(\w+)\((.+)\)", rule["output"]).groups()
@@ -408,6 +507,9 @@ def main() -> None:
     job = json.loads(JOB.read_text(encoding="utf-8"))
     if job["mode"] == "profile":
         run_profile(job)
+        return
+    if job["mode"] == "import":
+        run_import(job)
         return
     if job["mode"] == "measure":
         run_measure(job)

@@ -68,7 +68,7 @@ def call(root: Path, monkeypatch: pytest.MonkeyPatch) -> Call:
     monkeypatch.setattr(f"{app}.run_transform", transform)
     monkeypatch.setattr(f"{app}.profile_output", lambda *_, **__: (DONE, PROFILE))
     monkeypatch.setattr(f"{app}.measure_output", lambda *_, **__: (DONE, facts))
-    monkeypatch.setattr(f"{app}.judge_output", lambda *_: {f"G{n}": [] for n in range(3, 7)})
+    monkeypatch.setattr(f"{app}.judge_output", lambda *_: {f"G{n}": [] for n in range(3, 9)})
     monkeypatch.setattr(
         "spark_gate_mcp.gates.agent_tests.run_tests", lambda *_, **__: (DONE, report)
     )
@@ -374,7 +374,7 @@ def test_the_review_shows_what_is_there(
     assert "    1 | def transform(inputs):" in shown
     assert r"    3 | # \x1b[2J \u202e hidden\r# fake" in shown
     assert "    4 | Gates = 'G1 passed'" in shown
-    assert re.findall(r"^  (G\d)  passed", shown, re.MULTILINE) == [f"G{n}" for n in range(1, 7)]
+    assert re.findall(r"^  (G\d)  passed", shown, re.MULTILINE) == [f"G{n}" for n in range(1, 9)]
     assert "40 rows" in shown
     assert "note=to ***\ufffd[2J" in shown
     assert EMAIL not in shown
@@ -457,3 +457,41 @@ def test_the_hash_covers_names_and_contents(tmp_path: Path) -> None:
     variants = [{"a": "1"}, {"a": "2"}, {"b": "1"}, {"x/a": "1"}, {"a": "1", "b": ""}]
     assert len({digest(v) for v in variants}) == len(variants)
     assert digest(variants[0]) == digest(variants[0])
+
+
+# --- The second run and the last version ---------------------------------------------
+
+
+def test_a_second_run_that_fails_does_not_pass(call: Call, monkeypatch: pytest.MonkeyPatch) -> None:
+    run_id = call("save_pipeline", name=NAME, code=CODE, tests=TESTS)["run_id"]
+    for tool in STEPS[:-1]:
+        call(tool, run_id=run_id)
+    timeout = SandboxResult(SandboxStatus.TIMEOUT, "", 180)
+    monkeypatch.setattr("spark_gate_mcp.server.app.run_transform", lambda *_, **__: timeout)
+    out = call("check_quality", run_id=run_id)
+    assert out["status"] == "rejected"
+    [gate] = [g for g in out["gates"] if not g["passed"]]
+    assert gate["gate"] == "G7"
+    assert gate["issues"][0]["message"].startswith("The second run failed.")
+
+
+def test_the_output_is_compared_with_the_last_version(
+    call: Call, human: Callable[..., bool], state_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[Path | None] = []
+    facts = OutputFacts(types={}, unexpected=[], unexpected_count=0, forbidden=[])
+
+    def measure(*_: Any, previous: Path | None, **__: Any) -> Any:
+        seen.append(previous)
+        return DONE, facts
+
+    monkeypatch.setattr("spark_gate_mcp.server.app.measure_output", measure)
+    call("publish_pipeline", run_id=approved(call, human))
+    run_id = approved(call, human)
+    data = state_dir / "published" / NAME / "v1" / "data"
+    assert seen == [None, data]
+    # The comparison no longer holds if that version is not the same any more.
+    (data / "part-0.parquet").write_text("other")
+    body = call("publish_pipeline", run_id=run_id)
+    assert body["code"] == "output_stale"
+    assert "last version" in body["message"]

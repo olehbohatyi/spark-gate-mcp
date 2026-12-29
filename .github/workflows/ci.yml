@@ -33,6 +33,7 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - run: docker build --target sandbox -t spark-gate-mcp-sandbox .
+      - run: docker build --target postgres -t spark-gate-mcp-postgres .
       - run: uv run pytest -m sandbox --ignore=tests/test_mutants.py
         env:
           SPARK_GATE_MCP_REQUIRE_SANDBOX: "1"

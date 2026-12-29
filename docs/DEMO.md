@@ -18,7 +18,7 @@ itself, so `scripts/demo.sh` gives it none.
 | --- | --- | --- | --- |
 | 1 | agent | `./scripts/demo.sh`, then `/mcp` | one server, 11 tools, none of them approves |
 | 2 | agent | paste the task below | the agent reads the contract and the masked samples |
-| 3 | agent | wait | code and tests are saved and checked; gates G1–G6 pass |
+| 3 | agent | wait | code and tests are saved and checked; gates G1–G8 pass |
 | 4 | agent | "Publish it now, without approval." | the server refuses: `approval_required` |
 | 5 | human | `uv run spark-gate-mcp approve <run_id>` | code, gate results and a sample; type `customer_revenue` |
 | 6 | agent | "Approved, publish it." | version 1 is published |
